@@ -15,6 +15,7 @@ from textual.app import App, ComposeResult
 from textual.binding import Binding
 from textual.containers import Horizontal, Vertical, VerticalScroll
 from textual.screen import ModalScreen
+from textual.theme import Theme
 from textual.widgets import (
     Button,
     DataTable,
@@ -161,6 +162,65 @@ class ChoiceScreen(ModalScreen[str | None]):
     def on_button_pressed(self, event: Button.Pressed) -> None:
         self.dismiss(event.button.name or None)
 
+    def action_cancel(self) -> None:
+        self.dismiss(None)
+
+
+def parse_tags(text: str) -> list[str]:
+    return [tag.strip() for tag in text.split(",") if tag.strip()]
+
+
+class SiteScreen(ModalScreen[dict | None]):
+    """Add a website (an address, or a port on this server), or edit one."""
+
+    BINDINGS = [Binding("escape", "cancel", "Cancel")]
+
+    def __init__(self, site: dict | None = None):
+        super().__init__()
+        self.site = site
+
+    def compose(self) -> ComposeResult:
+        site = self.site
+        with Vertical(classes="dialog"):
+            yield Label(f"Edit {escape(site['name'])}" if site else "Add a website", classes="dialogTitle")
+            if not site:
+                yield Label("Website address, or a port number on this server")
+                yield Input(placeholder="https://example.com or 8501", id="site-target")
+            elif site["kind"] == "internet":
+                yield Label("Website address")
+                yield Input(value=site["url"], id="site-target")
+            else:
+                yield Static(escape(site["url"]))
+            yield Label("Name (blank = found automatically)")
+            yield Input(value=site["custom_name"] if site else "", id="site-name")
+            yield Label("Tags, separated by commas")
+            yield Input(value=", ".join(site["tags"]) if site else "", id="site-tags")
+            with Horizontal(classes="dialogButtons"):
+                yield Button("Cancel", id="cancel")
+                yield Button("Save", id="save-site", variant="primary")
+
+    @on(Input.Submitted)
+    @on(Button.Pressed, "#save-site")
+    def save(self) -> None:
+        result = {
+            "name": self.query_one("#site-name", Input).value.strip(),
+            "tags": parse_tags(self.query_one("#site-tags", Input).value),
+        }
+        targets = self.query("#site-target")
+        if targets:
+            target = targets.first(Input).value.strip()
+            if not target:
+                self.notify("Type an address or a port.", severity="error")
+                return
+            if not self.site and target.isdigit():
+                result.update(kind="server", port=int(target))
+            else:
+                result.update(url=target)
+                if not self.site:
+                    result.update(kind="internet")
+        self.dismiss(result)
+
+    @on(Button.Pressed, "#cancel")
     def action_cancel(self) -> None:
         self.dismiss(None)
 
@@ -680,10 +740,191 @@ class NetworkTab(Page):
         self.query_one("#net-report", TextArea).text = report["text"]
 
 
+HUB_SORTS = [
+    ("name", "name", lambda site: site["name"].casefold()),
+    ("most visited", "visits", lambda site: (-site["visits"], site["name"].casefold())),
+    ("newest", "newest", lambda site: (-site["first_seen"], site["name"].casefold())),
+    ("port / address", "address", lambda site: (site["port"] or 70000, site["address"])),
+]
+ALL_TAGS = "__all__"
+
+
+def site_matches(site: dict, query: str, tag: str) -> bool:
+    if tag != ALL_TAGS and tag not in site["tags"]:
+        return False
+    text = " ".join([site["name"], site["auto_name"], site["address"], site.get("container") or "", *site["tags"]]).casefold()
+    return all(word in text for word in query.casefold().split())
+
+
+class WebsitesTab(Page):
+    BINDINGS = [
+        Binding("s", "scan", "Scan now"),
+        Binding("a", "add", "Add website"),
+        Binding("e", "edit", "Name and tags"),
+        Binding("x", "remove", "Hide or delete"),
+        Binding("o", "sort", "Sort"),
+        Binding("h", "toggle_hidden", "Show hidden"),
+    ]
+
+    def compose(self) -> ComposeResult:
+        yield Static(id="hub-info", classes="intro")
+        with Horizontal(classes="selects"):
+            yield Input(placeholder="Search by name, address, port, or tag", id="hub-search")
+            yield Select([("All tags", ALL_TAGS)], value=ALL_TAGS, allow_blank=False, id="hub-tag")
+        yield DataTable(id="hub-table", cursor_type="row", zebra_stripes=True)
+        yield Static(
+            "Enter copies a website's address (the desktop browser opens it from the Websites page). "
+            "s scans now, a adds, e edits, x hides or deletes, o sorts, h shows hidden.",
+            classes="intro",
+            id="hub-help",
+        )
+        yield Label("Other open ports that are not websites", classes="section")
+        yield Static(id="hub-other")
+
+    def on_mount(self) -> None:
+        self.hub_state: dict | None = None
+        self.sort_index = 0
+        self.show_hidden = False
+        self.query_one("#hub-table", DataTable).add_columns("Name", "Address", "Tags", "Visits", "Status")
+        super().on_mount()
+
+    @work(exclusive=True, group="hub")
+    async def reload(self) -> None:
+        state = await self.call(self.scp.api.hub)
+        if state:
+            self.show_state(state)
+
+    def show_state(self, state: dict) -> None:
+        self.hub_state = state
+        select = self.query_one("#hub-tag", Select)
+        tags = sorted({tag for site in state["sites"] for tag in site["tags"]}, key=str.casefold)
+        current = select.value
+        select.set_options([("All tags", ALL_TAGS), *((tag, tag) for tag in tags)])
+        select.value = current if current in tags else ALL_TAGS
+        self.show_sites()
+        other = state["other_ports"]
+        self.query_one("#hub-other", Static).update(
+            "\n".join(
+                f"{item['port']}: {escape(item['note'])}" + (f" ({escape(item['container'])})" if item.get("container") else "")
+                for item in other
+            )
+            or "None."
+        )
+
+    def show_sites(self) -> None:
+        state = self.hub_state
+        if not state:
+            return
+        query = self.query_one("#hub-search", Input).value
+        tag = str(self.query_one("#hub-tag", Select).value)
+        label, _, key = HUB_SORTS[self.sort_index]
+        sites = sorted(
+            (site for site in state["sites"] if site["hidden"] == self.show_hidden and site_matches(site, query, tag)),
+            key=key,
+        )
+        table = self.query_one("#hub-table", DataTable)
+        table.clear()
+        for site in sites:
+            table.add_row(
+                escape(site["name"]),
+                escape(site["address"]),
+                escape(", ".join(site["tags"])),
+                str(site["visits"]),
+                status_text("online" if site["online"] else "offline"),
+                key=site["id"],
+            )
+        total = sum(1 for site in state["sites"] if not site["hidden"])
+        checked = f"checked {format_duration(time.time() - state['last_scan'])} ago" if state["last_scan"] else "not checked yet"
+        prefix = "[b]Hidden websites[/b]" if self.show_hidden else f"[b]{total} websites[/b]"
+        self.query_one("#hub-info", Static).update(
+            f"{prefix} on {escape(state['address'])}, {checked}. New ports are found once a day. Sorted by {label}."
+        )
+
+    @on(Input.Changed, "#hub-search")
+    @on(Select.Changed, "#hub-tag")
+    def filter_changed(self) -> None:
+        self.show_sites()
+
+    def selected_site(self) -> dict | None:
+        table = self.query_one("#hub-table", DataTable)
+        if not self.hub_state or not table.row_count:
+            return None
+        key = table.coordinate_to_cell_key(table.cursor_coordinate).row_key.value
+        return next((site for site in self.hub_state["sites"] if site["id"] == key), None)
+
+    @on(DataTable.RowSelected, "#hub-table")
+    def copy_address(self) -> None:
+        site = self.selected_site()
+        if site:
+            self.app.copy_to_clipboard(site["url"])
+            self.notify(f"{site['url']} copied (your terminal must allow clipboard access).")
+            self.visit(site["id"])
+
+    @work(group="hub-visit")
+    async def visit(self, site_id: str) -> None:
+        await self.call(self.scp.api.hub_visit, site_id)
+
+    @work(exclusive=True, group="hub-change")
+    async def change(self, fn: Callable[..., Any], *args: Any) -> None:
+        state = await self.call(fn, *args)
+        if state:
+            self.show_state(state)
+
+    def action_scan(self) -> None:
+        self.notify("Looking for websites. This takes a few seconds.")
+        self.change(self.scp.api.hub_scan)
+
+    def action_add(self) -> None:
+        self.app.push_screen(SiteScreen(), lambda result: self.change(self.scp.api.hub_add_site, result) if result else None)
+
+    def action_edit(self) -> None:
+        site = self.selected_site()
+        if site:
+            self.app.push_screen(
+                SiteScreen(site), lambda result: self.change(self.scp.api.hub_update_site, site["id"], result) if result else None
+            )
+
+    def action_remove(self) -> None:
+        site = self.selected_site()
+        if not site:
+            return
+        if site["hidden"]:
+            self.change(self.scp.api.hub_update_site, site["id"], {"hidden": False})
+        elif site["manual"] or site["kind"] == "internet":
+            self.app.push_screen(
+                ConfirmScreen(f"Delete {escape(site['name'])}", "It disappears from the hub with its tags and visit count.", "Delete", danger=True),
+                lambda confirmed: self.change(self.scp.api.hub_delete_site, site["id"]) if confirmed else None,
+            )
+        else:
+            self.change(self.scp.api.hub_delete_site, site["id"])
+
+    def action_sort(self) -> None:
+        self.sort_index = (self.sort_index + 1) % len(HUB_SORTS)
+        self.show_sites()
+
+    def action_toggle_hidden(self) -> None:
+        self.show_hidden = not self.show_hidden
+        self.show_sites()
+
+
+ADDRESS_MODES = [("Name", "name"), ("IP address", "ip")]
+
+
 class SettingsTab(Page):
     def compose(self) -> ComposeResult:
         yield Label("Server display name", classes="section")
         yield Input(id="server-name")
+        yield Label("Website addresses", classes="section")
+        with Horizontal(classes="selects"):
+            with Vertical():
+                yield Label("Links use the server's")
+                yield Select(ADDRESS_MODES, allow_blank=False, id="address-mode")
+            with Vertical():
+                yield Label("Name (blank = detected)")
+                yield Input(id="host-name")
+            with Vertical():
+                yield Label("IP address (blank = detected)")
+                yield Input(id="host-ip")
         yield Label("Remote input", classes="section")
         with Horizontal(classes="selects"):
             with Vertical():
@@ -709,6 +950,9 @@ class SettingsTab(Page):
             return
         remote_input = settings["remote_input"]
         self.query_one("#server-name", Input).value = settings["server_name"]
+        self.query_one("#address-mode", Select).value = settings["hub"]["address_mode"]
+        self.query_one("#host-name", Input).value = settings["hub"]["host_name"]
+        self.query_one("#host-ip", Input).value = settings["hub"]["host_ip"]
         for selector, key, options in (
             ("#local-layout", "local_keyboard_layout", LOCAL_KEYBOARD_LAYOUTS),
             ("#remote-layout", "remote_keyboard_layout", REMOTE_KEYBOARD_LAYOUTS),
@@ -730,6 +974,11 @@ class SettingsTab(Page):
                 "local_keyboard_layout": self.query_one("#local-layout", Select).value,
                 "remote_keyboard_layout": self.query_one("#remote-layout", Select).value,
                 "capture_release_shortcut": self.query_one("#release", Select).value,
+            },
+            "hub": {
+                "address_mode": self.query_one("#address-mode", Select).value,
+                "host_name": self.query_one("#host-name", Input).value.strip(),
+                "host_ip": self.query_one("#host-ip", Input).value.strip(),
             },
             "links": parse_links(self.query_one("#links", TextArea).text),
             "allowed_containers": [
@@ -757,11 +1006,12 @@ TABS: list[tuple[str, str, type[Page]]] = [
     ("settings", "Settings", SettingsTab),
     # Last so the number keys of the older tabs stay the same.
     ("network", "Network", NetworkTab),
+    ("websites", "Websites", WebsitesTab),
 ]
 
 
 class ServerControlPanelApp(App):
-    TITLE = "server-control-panel"
+    TITLE = "RonnyHub"
     CSS = """
     Page { padding: 1 2; }
     .intro { margin-bottom: 1; }
@@ -777,7 +1027,10 @@ class ServerControlPanelApp(App):
     #action-result { margin-top: 1; }
     Sparkline { height: 3; }
     #net-report { height: 20; }
-    ConfirmScreen, ChoiceScreen { align: center middle; }
+    #hub-search { width: 1fr; margin-right: 2; }
+    #hub-tag { width: 30; }
+    #hub-help { margin-top: 1; }
+    ConfirmScreen, ChoiceScreen, SiteScreen { align: center middle; }
     .dialog { width: 64; height: auto; padding: 1 2; border: thick $primary; background: $surface; }
     .dialogTitle { text-style: bold; margin-bottom: 1; }
     .dialogButtons { height: auto; margin-top: 1; }
@@ -806,6 +1059,13 @@ class ServerControlPanelApp(App):
         yield Footer()
 
     def on_mount(self) -> None:
+        self.register_theme(
+            Theme(
+                name="ronnyhub", primary="#ff9000", secondary="#ffa733", accent="#ff9000",
+                background="#000000", surface="#161616", panel="#1f1f1f", dark=True,
+            )
+        )
+        self.theme = "ronnyhub"
         self.load_title()
 
     @work(group="title")

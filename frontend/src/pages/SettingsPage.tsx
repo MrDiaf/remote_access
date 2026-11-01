@@ -1,7 +1,7 @@
 import { Save } from 'lucide-react';
 import { FormEvent, useEffect, useMemo, useState } from 'react';
 
-import { ApiError, api, type DashboardSettings, type RemoteInputSettings } from '../api/client';
+import { ApiError, api, type DashboardSettings, type HubSettings, type HubState, type RemoteInputSettings } from '../api/client';
 import {
   captureReleaseOptions,
   defaultRemoteInput,
@@ -17,6 +17,8 @@ type SettingsPageProps = {
 export function SettingsPage({ settings, onSaved }: SettingsPageProps) {
   const [serverName, setServerName] = useState(settings?.server_name || '');
   const [remoteInput, setRemoteInput] = useState<RemoteInputSettings>(settings?.remote_input || defaultRemoteInput);
+  const [hub, setHub] = useState<HubSettings>(settings?.hub || { address_mode: 'name', host_name: '', host_ip: '' });
+  const [detected, setDetected] = useState<HubState | null>(null);
   const [linksText, setLinksText] = useState('');
   const [containersText, setContainersText] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -27,6 +29,7 @@ export function SettingsPage({ settings, onSaved }: SettingsPageProps) {
     if (!settings) return;
     setServerName(settings.server_name);
     setRemoteInput(settings.remote_input || defaultRemoteInput);
+    setHub(settings.hub);
     setLinksText(
       Object.entries(settings.links)
         .map(([key, link]) => `${key}|${link.label}|${link.url}`)
@@ -34,6 +37,11 @@ export function SettingsPage({ settings, onSaved }: SettingsPageProps) {
     );
     setContainersText(settings.allowed_containers.join('\n'));
   }, [settings]);
+
+  useEffect(() => {
+    // Only for the hints beside the address fields, so a failure can stay quiet.
+    api.hub().then(setDetected).catch(() => undefined);
+  }, []);
 
   const parsedLinks = useMemo(() => {
     const entries = linksText
@@ -63,6 +71,7 @@ export function SettingsPage({ settings, onSaved }: SettingsPageProps) {
       const next = await api.updateSettings({
         server_name: serverName,
         remote_input: remoteInput,
+        hub,
         links: parsedLinks,
         allowed_containers: containersText
           .split('\n')
@@ -106,6 +115,59 @@ export function SettingsPage({ settings, onSaved }: SettingsPageProps) {
             <span>Server display name</span>
             <input value={serverName} onChange={(event) => setServerName(event.target.value)} />
           </label>
+        </section>
+
+        <section className="panel formPanel">
+          <div className="panelHeader compact">
+            <h2>Website addresses</h2>
+          </div>
+          <div className="addressMode">
+            <span>Links on the Websites page use the server's</span>
+            <div className="segmentedControl" role="group" aria-label="Server address in links">
+              {(
+                [
+                  ['name', 'Name'],
+                  ['ip', 'IP address']
+                ] as const
+              ).map(([mode, label]) => (
+                <button
+                  key={mode}
+                  className={hub.address_mode === mode ? 'segmentedButton active' : 'segmentedButton'}
+                  type="button"
+                  aria-pressed={hub.address_mode === mode}
+                  onClick={() => setHub((current) => ({ ...current, address_mode: mode }))}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="settingsGrid twoColumns">
+            <label>
+              <span>Name</span>
+              <input
+                value={hub.host_name}
+                maxLength={253}
+                placeholder={detected?.detected_name || 'ronny-server'}
+                onChange={(event) => setHub((current) => ({ ...current, host_name: event.target.value }))}
+              />
+              <small className="subtle">Blank uses this name. Type another if a device needs it, such as name.local.</small>
+            </label>
+            <label>
+              <span>IP address</span>
+              <input
+                value={hub.host_ip}
+                maxLength={45}
+                placeholder={detected?.detected_ips[0] || '192.168.0.10'}
+                onChange={(event) => setHub((current) => ({ ...current, host_ip: event.target.value }))}
+              />
+              <small className="subtle">
+                {detected && detected.detected_ips.length > 1
+                  ? `Blank uses the first one found: ${detected.detected_ips.join(', ')}`
+                  : 'Blank uses the address found on the home network.'}
+              </small>
+            </label>
+          </div>
         </section>
 
         <section className="panel formPanel">

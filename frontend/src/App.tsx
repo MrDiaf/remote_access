@@ -5,17 +5,18 @@ import { Layout, type PageKey } from './components/Layout';
 import { ActionsPage } from './pages/ActionsPage';
 import { DockerPage } from './pages/DockerPage';
 import { HomePage } from './pages/HomePage';
+import { HubPage } from './pages/HubPage';
 import { NetworkPage } from './pages/NetworkPage';
 import { RemoteAccessPage } from './pages/RemoteAccessPage';
 import { ServicesPage } from './pages/ServicesPage';
 import { SettingsPage } from './pages/SettingsPage';
 import { TerminalPage } from './pages/TerminalPage';
 
-const pages: PageKey[] = ['remote', 'terminal', 'services', 'home', 'network', 'docker', 'actions', 'settings'];
+const pages: PageKey[] = ['hub', 'remote', 'terminal', 'services', 'home', 'network', 'docker', 'actions', 'settings'];
 
 function pageFromHash(): PageKey {
   const value = window.location.hash.replace('#', '') as PageKey;
-  return pages.includes(value) ? value : 'remote';
+  return pages.includes(value) ? value : 'hub';
 }
 
 export default function App() {
@@ -61,6 +62,7 @@ export default function App() {
       serverName={settings?.server_name || 'Home Server'}
       onNavigate={navigate}
     >
+      {page === 'hub' ? <HubPage /> : null}
       {page === 'home' ? <HomePage /> : null}
       {page === 'network' ? <NetworkPage /> : null}
       {page === 'docker' ? <DockerPage /> : null}

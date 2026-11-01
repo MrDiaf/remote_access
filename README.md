@@ -1,9 +1,13 @@
-# server-control-panel
+# RonnyHub
 
-A private, browser-based control panel for an Ubuntu home server.
+A private, browser-based hub and control panel for an Ubuntu home server. The
+look is a joke on a certain orange-and-black website; the content is entirely
+safe for work. Inside the code and Docker it is still `server-control-panel`.
 
 Open one URL from any computer, tablet, or phone on your LAN or VPN and you get:
 
+- **Websites**: every website on the server, found automatically once a day,
+  next to your bookmarks from the internet, with tags, search, and sorting.
 - **Remote Desktop**: control the server's real, logged-in GNOME screen in the
   browser (Apache Guacamole + GNOME Remote Desktop over RDP).
 - **Terminal**: an SSH terminal to the server in the browser.
@@ -36,6 +40,9 @@ public internet.
 - Guacamole, Portainer, and Cockpit keep their own logins.
 - The disk usage page can list the names and sizes of every folder on the
   server (not file contents). The backend sees the host filesystem read-only.
+- Once a day the Websites page sends one ordinary `GET /` to each open port on
+  the server to read its page title. It never contacts internet sites you add;
+  your browser only loads each one's small icon.
 
 Keep these ports private: dashboard `8080`, Guacamole `8081`, SSH `22`,
 RDP `3389`, VNC `5900`, Portainer `9443`, Cockpit `9090`.
@@ -93,12 +100,19 @@ folders, terminal SSH user).
 
 ```sh
 make up       # start or update everything (safe to run again)
+make up-lite  # everything except remote desktop (Guacamole, Moonlight-Web stream)
 make down     # stop everything; data is kept
 make status   # show containers
 make doctor   # check boot autostart, terminal SSH, and remote desktop
 make tui      # the dashboard as a terminal UI
 make help     # all commands
 ```
+
+`make up-lite` is for when the connection must stay quiet. It stops the
+remote-desktop containers if they run, and they stay off after a reboot,
+while the dashboard, terminal, and network recorder keep running. Host
+services such as GNOME Remote Desktop or Sunshine are left alone; they use no
+bandwidth unless something is connected. `make up` turns everything back on.
 
 After `git pull`, run `make up`. It rebuilds changed images and recreates only
 what changed. If the browser still shows old code, run `make refresh` and
@@ -153,6 +167,44 @@ The terminal container (ttyd) has no shell of its own. It can only run `ssh`
 to the host, so the host's SSH login is the gate. The host key is remembered in
 the `terminal-ssh` Docker volume.
 
+## Websites
+
+The **Websites** page is the first thing you see. It answers "which website was
+on which port?" without you keeping a list.
+
+- **Automatic.** Once a day, and right after the backend first starts, it looks
+  at the ports the server listens on and asks each one for its front page.
+  Anything that answers with a web page appears by itself. **Scan now** does it
+  on demand, for example right after starting a new site.
+- **Names.** A site is named after its page title (`Teacher Assistant`). If the
+  title says nothing (`Vite + React`), it uses the Docker Compose project name,
+  and otherwise `Port 5173`. Rename anything with the pencil button; your name
+  survives every scan.
+- **Addresses.** Links read `http://ronny-server:5173`. In **Settings → Website
+  addresses** choose **Name** or **IP address**, and type your own value if the
+  detected one doesn't work on a device (phones often need
+  `ronny-server.local`, or your Tailscale name).
+- **Tags.** The pencil button also picks tags or creates new ones. Click tags
+  above the list to filter; several tags together narrow it further.
+- **Search and sort.** Search covers the name, address, port, tag, and container.
+  Sort by name, most visited, newest, or port.
+- **Internet websites.** **Add website** takes any `http(s)` address, or a port
+  on this server that the scan skipped.
+
+What gets listed, and what doesn't:
+
+- Ports that only listen on `127.0.0.1` or a Docker bridge are skipped, because
+  other devices can't open them.
+- Ports that answer without a web page, such as a JSON API, appear under
+  **Other open ports**, with **Add anyway**. Known non-web ports such as SSH, RDP,
+  and databases are not contacted or listed.
+- A site whose port closes stays in the list, marked **Offline**, with its name
+  and tags, until a scan sees it again. **Hide** removes a found site from the
+  list for good (**Show hidden websites** brings it back); **Delete** removes
+  one you added.
+- If `ufw` or another firewall blocks containers from reaching the host, the scan
+  finds nothing. Allow the Docker bridge, or add the sites by hand.
+
 ## Terminal UI
 
 `make tui` opens the dashboard as a terminal UI. It's useful over SSH or at the
@@ -161,10 +213,11 @@ same backend API as the browser.
 
 | Key | Does |
 | --- | --- |
-| `1`–`7` | Remote Desktop, Terminal, Services, Status, Docker, Actions, Settings |
+| `1`–`9` | Remote Desktop, Terminal, Services, Status, Docker, Actions, Settings, Network, Websites |
 | `r` | Refresh the current tab |
 | arrows, `Enter` | Move in tables; open a folder, container, or action |
 | `u` / `s` | Disk usage: up one folder / rescan |
+| `Enter`, `s`, `a`, `e`, `x`, `o`, `h` | Websites: copy address, scan, add, edit, hide or delete, sort, show hidden |
 | `y` / `n` | Confirm / cancel a dialog |
 | `q` | Quit |
 
@@ -545,6 +598,7 @@ xrdp/XFCE is useful for headless management, but it usually does not show the ex
 | --- | --- |
 | `make setup` | Only create `.env` and the Guacamole schema (`make up` does this too) |
 | `make up` | Set up and start everything; asks about any host step still missing |
+| `make up-lite` | Start everything except remote desktop (Guacamole, stream); stops those |
 | `make setup-host` | Ask again about every host step, including skipped ones |
 | `make down` | Stop everything; keeps volumes and data |
 | `make status` | Show container status |

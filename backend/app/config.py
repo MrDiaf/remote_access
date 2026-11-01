@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import ipaddress
 import os
 import re
 from copy import deepcopy
@@ -7,14 +8,16 @@ from pathlib import Path
 from typing import Any
 
 import yaml
+from fastapi import HTTPException, status
 
-from .models import DashboardSettings, DashboardSettingsUpdate, LinkConfig, RemoteDesktopConfig, RemoteInputSettings
+from .models import DashboardSettings, DashboardSettingsUpdate, HubSettings, LinkConfig, RemoteDesktopConfig, RemoteInputSettings
 
 
 CONFIG_DIR = Path(os.environ.get("CONFIG_DIR", "config"))
 DATA_DIR = Path(os.environ.get("DATA_DIR", "data"))
 SETTINGS_OVERRIDE = DATA_DIR / "settings.override.yml"
 CONTAINER_NAME_RE = re.compile(r"^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,127}$")
+HOST_NAME_RE = re.compile(r"^[a-zA-Z0-9]([a-zA-Z0-9.-]{0,251}[a-zA-Z0-9])?$")
 REMOTE_KEYBOARD_LAYOUTS = {
     "en-us-qwerty",
     "en-gb-qwerty",
@@ -111,6 +114,27 @@ def _sanitize_remote_input_settings(settings: RemoteInputSettings) -> RemoteInpu
     )
 
 
+def _valid_ip(value: str) -> bool:
+    try:
+        ipaddress.ip_address(value)
+    except ValueError:
+        return False
+    return True
+
+
+def _load_hub_settings(raw: Any) -> HubSettings:
+    hub = raw.get("hub", {}) if isinstance(raw, dict) else {}
+    if not isinstance(hub, dict):
+        hub = {}
+    host_name = str(hub.get("host_name") or "").strip()
+    host_ip = str(hub.get("host_ip") or "").strip()
+    return HubSettings(
+        address_mode=_sanitize_choice(hub.get("address_mode"), {"name", "ip"}, "name"),
+        host_name=host_name if HOST_NAME_RE.match(host_name) else "",
+        host_ip=host_ip if _valid_ip(host_ip) else "",
+    )
+
+
 def load_dashboard_settings() -> DashboardSettings:
     base = _read_yaml("settings.yml", "settings.example.yml")
     merged = _deep_merge(base, _read_settings_override())
@@ -136,6 +160,7 @@ def load_dashboard_settings() -> DashboardSettings:
         links=links,
         allowed_containers=allowed,
         remote_input=_load_remote_input_settings(merged),
+        hub=_load_hub_settings(merged),
     )
 
 
@@ -184,6 +209,7 @@ def save_dashboard_settings(update: DashboardSettingsUpdate) -> DashboardSetting
         "links": {key: value.model_dump() for key, value in current.links.items()},
         "docker": {"allowed_containers": current.allowed_containers},
         "remote_desktop": remote_desktop,
+        "hub": current.hub.model_dump(),
     }
 
     if update.server_name is not None:
@@ -201,6 +227,14 @@ def save_dashboard_settings(update: DashboardSettingsUpdate) -> DashboardSetting
 
     if update.remote_input is not None:
         next_settings["remote_desktop"]["input"] = _sanitize_remote_input_settings(update.remote_input).model_dump()
+
+    if update.hub is not None:
+        # These end up inside links, so a typing mistake is refused, not dropped.
+        if update.hub.host_name.strip() and not HOST_NAME_RE.match(update.hub.host_name.strip()):
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="The server name can only use letters, digits, dots, and dashes")
+        if update.hub.host_ip.strip() and not _valid_ip(update.hub.host_ip.strip()):
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="The server IP address is not valid")
+        next_settings["hub"] = _load_hub_settings({"hub": update.hub.model_dump()}).model_dump()
 
     DATA_DIR.mkdir(parents=True, exist_ok=True)
     with SETTINGS_OVERRIDE.open("w", encoding="utf-8") as handle:

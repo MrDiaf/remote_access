@@ -16,11 +16,18 @@ export type RemoteInputApplyResult = {
   message: string;
 };
 
+export type HubSettings = {
+  address_mode: 'name' | 'ip';
+  host_name: string;
+  host_ip: string;
+};
+
 export type DashboardSettings = {
   server_name: string;
   links: Record<string, LinkConfig>;
   allowed_containers: string[];
   remote_input: RemoteInputSettings;
+  hub: HubSettings;
 };
 
 export type DiskStats = {
@@ -177,6 +184,52 @@ export type NetworkHistory = {
   events: NetworkEvent[];
 };
 
+export type HubSite = {
+  id: string;
+  kind: 'server' | 'internet';
+  name: string;
+  custom_name: string;
+  auto_name: string;
+  url: string;
+  address: string;
+  port: number | null;
+  container: string | null;
+  tags: string[];
+  online: boolean;
+  hidden: boolean;
+  manual: boolean;
+  first_seen: number;
+  last_seen: number;
+  visits: number;
+};
+
+export type HubOtherPort = {
+  port: number;
+  note: string;
+  container: string | null;
+};
+
+export type HubState = {
+  address: string;
+  address_mode: string;
+  detected_name: string;
+  detected_ips: string[];
+  last_scan: number | null;
+  next_scan: number | null;
+  scanning: boolean;
+  sites: HubSite[];
+  other_ports: HubOtherPort[];
+};
+
+export type HubSiteDraft = {
+  kind: 'server' | 'internet';
+  name: string;
+  tags: string[];
+  url?: string;
+  port?: number;
+  scheme?: string;
+};
+
 export class ApiError extends Error {
   status: number;
 
@@ -223,7 +276,8 @@ export const api = {
         server_name: settings.server_name,
         links: settings.links,
         allowed_containers: settings.allowed_containers,
-        remote_input: settings.remote_input
+        remote_input: settings.remote_input,
+        hub: settings.hub
       })
     }),
   system: () => request<SystemInfo>('/api/system'),
@@ -248,6 +302,15 @@ export const api = {
       method: 'POST',
       body: JSON.stringify({ confirmed })
     }),
+  hub: () => request<HubState>('/api/hub'),
+  hubScan: () => request<HubState>('/api/hub/scan', { method: 'POST' }),
+  hubAddSite: (draft: HubSiteDraft) =>
+    request<HubState>('/api/hub/sites', { method: 'POST', body: JSON.stringify(draft) }),
+  hubUpdateSite: (id: string, update: { name?: string; url?: string; tags?: string[]; hidden?: boolean }) =>
+    request<HubState>(`/api/hub/sites/${encodeURIComponent(id)}`, { method: 'PUT', body: JSON.stringify(update) }),
+  hubDeleteSite: (id: string) => request<HubState>(`/api/hub/sites/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+  hubVisit: (id: string) =>
+    request<void>(`/api/hub/sites/${encodeURIComponent(id)}/visit`, { method: 'POST', keepalive: true }),
   network: (hours: number) => request<NetworkHistory>(`/api/network?hours=${hours}`),
   networkReport: (hours: number) => request<{ hours: number; text: string }>(`/api/network/report?hours=${hours}`),
   steam: () => request<SteamStatus>('/api/steam'),

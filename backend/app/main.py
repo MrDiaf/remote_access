@@ -15,7 +15,7 @@ from .config import (
 from .disk_usage import scan as scan_disk_usage
 from .docker_control import control_container, list_containers
 from .guacamole_input import apply_guacamole_input_settings
-from . import network_monitor
+from . import hub, network_monitor
 from .models import (
     ActionRunRequest,
     ActionRunResult,
@@ -25,6 +25,9 @@ from .models import (
     DiskUsageResult,
     DockerContainerInfo,
     HealthResponse,
+    HubSiteCreate,
+    HubSiteUpdate,
+    HubState,
     NetworkHistory,
     NetworkReport,
     RemoteInputApplyResult,
@@ -42,10 +45,11 @@ from .system_info import get_system_info
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     network_monitor.start()
+    hub.start()
     yield
 
 
-app = FastAPI(title="server-control-panel API", version="0.1.0", lifespan=lifespan)
+app = FastAPI(title="RonnyHub API", version="0.1.0", lifespan=lifespan)
 
 
 @app.get("/api/health", response_model=HealthResponse)
@@ -82,6 +86,40 @@ def network_history(hours: int = 24) -> NetworkHistory:
 @app.get("/api/network/report", response_model=NetworkReport)
 def network_report(hours: int = 24) -> NetworkReport:
     return network_monitor.report(hours, load_dashboard_settings().server_name)
+
+
+@app.get("/api/hub", response_model=HubState)
+def hub_state() -> HubState:
+    return hub.state(load_dashboard_settings().hub)
+
+
+@app.post("/api/hub/scan", response_model=HubState)
+def hub_scan() -> HubState:
+    hub.scan()
+    return hub.state(load_dashboard_settings().hub)
+
+
+@app.post("/api/hub/sites", response_model=HubState)
+def hub_add_site(new: HubSiteCreate) -> HubState:
+    hub.add_site(new)
+    return hub.state(load_dashboard_settings().hub)
+
+
+@app.put("/api/hub/sites/{site_id}", response_model=HubState)
+def hub_update_site(site_id: str, update: HubSiteUpdate) -> HubState:
+    hub.update_site(site_id, update)
+    return hub.state(load_dashboard_settings().hub)
+
+
+@app.delete("/api/hub/sites/{site_id}", response_model=HubState)
+def hub_delete_site(site_id: str) -> HubState:
+    hub.delete_site(site_id)
+    return hub.state(load_dashboard_settings().hub)
+
+
+@app.post("/api/hub/sites/{site_id}/visit", status_code=status.HTTP_204_NO_CONTENT, response_model=None)
+def hub_visit(site_id: str) -> None:
+    hub.record_visit(site_id)
 
 
 @app.get("/api/docker/containers", response_model=list[DockerContainerInfo])

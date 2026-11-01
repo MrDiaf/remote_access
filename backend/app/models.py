@@ -23,11 +23,20 @@ class RemoteInputApplyResult(BaseModel):
     message: str
 
 
+class HubSettings(BaseModel):
+    # How links to this server's websites are written.
+    address_mode: Literal["name", "ip"] = "name"
+    # Blank means the detected hostname / LAN address.
+    host_name: str = Field(default="", max_length=253)
+    host_ip: str = Field(default="", max_length=45)
+
+
 class DashboardSettings(BaseModel):
     server_name: str
     links: dict[str, LinkConfig]
     allowed_containers: list[str]
     remote_input: RemoteInputSettings
+    hub: HubSettings = HubSettings()
 
 
 class RemoteDesktopConfig(BaseModel):
@@ -44,6 +53,7 @@ class DashboardSettingsUpdate(BaseModel):
     links: dict[str, LinkConfig] | None = None
     allowed_containers: list[str] | None = None
     remote_input: RemoteInputSettings | None = None
+    hub: HubSettings | None = None
 
 
 class HealthResponse(BaseModel):
@@ -229,3 +239,58 @@ class NetworkHistory(BaseModel):
 class NetworkReport(BaseModel):
     hours: int
     text: str
+
+
+class HubSite(BaseModel):
+    id: str
+    kind: Literal["server", "internet"]
+    # What to show: the user's name, or else the one found automatically.
+    name: str
+    custom_name: str
+    auto_name: str
+    url: str
+    address: str
+    port: int | None = None
+    container: str | None = None
+    tags: list[str]
+    online: bool
+    hidden: bool
+    # Added by the user, so deleting really removes it.
+    manual: bool
+    first_seen: int
+    last_seen: int
+    visits: int
+
+
+class HubOtherPort(BaseModel):
+    port: int
+    note: str
+    container: str | None = None
+
+
+class HubState(BaseModel):
+    address: str
+    address_mode: str
+    detected_name: str
+    detected_ips: list[str]
+    last_scan: int | None = None
+    next_scan: int | None = None
+    scanning: bool
+    sites: list[HubSite]
+    other_ports: list[HubOtherPort]
+
+
+class HubSiteCreate(BaseModel):
+    kind: Literal["server", "internet"]
+    name: str = ""
+    url: str = ""
+    port: int | None = None
+    scheme: str = "http"
+    tags: list[str] = []
+
+
+class HubSiteUpdate(BaseModel):
+    name: str | None = None
+    url: str | None = None
+    tags: list[str] | None = None
+    hidden: bool | None = None

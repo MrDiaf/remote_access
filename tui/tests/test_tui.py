@@ -6,7 +6,7 @@ from unittest import mock
 from textual.widgets import Button, DataTable, Input, Select, Static, TabbedContent, TextArea
 
 from scp_tui.api import ApiError
-from scp_tui.app import ConfirmScreen, ServerControlPanelApp, ChoiceScreen, parse_links
+from scp_tui.app import ALL_TAGS, ConfirmScreen, ServerControlPanelApp, ChoiceScreen, SiteScreen, parse_links, parse_tags, site_matches
 
 
 SETTINGS = {
@@ -18,7 +18,17 @@ SETTINGS = {
         "remote_keyboard_layout": "sv-se-qwerty",
         "capture_release_shortcut": "escape",
     },
+    "hub": {"address_mode": "name", "host_name": "", "host_ip": ""},
 }
+
+
+def hub_site(site_id, name, kind="server", port=None, tags=(), visits=0, online=True, hidden=False, manual=False, first_seen=1):
+    address = f"ronny-server:{port}" if port else "example.com"
+    return {
+        "id": site_id, "kind": kind, "name": name, "custom_name": "", "auto_name": name, "url": f"http://{address}",
+        "address": address, "port": port, "container": None, "tags": list(tags), "online": online, "hidden": hidden,
+        "manual": manual, "first_seen": first_seen, "last_seen": 1, "visits": visits,
+    }
 
 DISK = {"name": "Main drive", "mount": "/", "host_path": "/", "total": 100 * 2**30, "used": 65 * 2**30, "free": 35 * 2**30, "percent": 65.0}
 
@@ -116,6 +126,41 @@ class FakeApi:
 
     def network_report(self, hours):
         return {"hours": hours, "text": "Network quality report: Test [x]\n"}
+
+    def hub_response(self):
+        return {
+            "address": "ronny-server", "address_mode": "name", "detected_name": "ronny-server", "detected_ips": ["192.168.0.170"],
+            "last_scan": 1_800_000_000, "next_scan": 1_800_086_400, "scanning": False,
+            "sites": [
+                hub_site("port-5173", "Teacher Assistant", port=5173, tags=["School", "AI"]),
+                hub_site("port-8787", "Stock Bank", port=8787, tags=["Money"], visits=5, first_seen=9),
+                hub_site("port-3210", "Old App", port=3210, online=False, hidden=True),
+                hub_site("web-1", "Example", kind="internet", tags=["AI"], manual=True),
+            ],
+            "other_ports": [{"port": 8000, "note": "Answers HTTP, but with no web page (an API?)", "container": "api-1"}],
+        }
+
+    def hub(self):
+        return self.hub_response()
+
+    def hub_scan(self):
+        self.calls.append(("hub_scan",))
+        return self.hub_response()
+
+    def hub_add_site(self, site):
+        self.calls.append(("hub_add_site", site))
+        return self.hub_response()
+
+    def hub_update_site(self, site_id, update):
+        self.calls.append(("hub_update_site", site_id, update))
+        return self.hub_response()
+
+    def hub_delete_site(self, site_id):
+        self.calls.append(("hub_delete_site", site_id))
+        return self.hub_response()
+
+    def hub_visit(self, site_id):
+        self.calls.append(("hub_visit", site_id))
 
     steam_state = "stopped"
 
@@ -320,6 +365,111 @@ class TuiTest(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(self.api.calls[-1], ("apply_remote_input",))
             self.assertEqual(self.app.sub_title, "Renamed")
 
+    async def test_settings_save_the_website_address_mode(self):
+        async with self.app.run_test(size=(140, 70)) as pilot:
+            await pilot.press("7")
+            await self.settle(pilot)
+            self.assertEqual(self.app.query_one("#address-mode", Select).value, "name")
+            self.app.query_one("#address-mode", Select).value = "ip"
+            self.app.query_one("#host-ip", Input).value = " 192.168.0.170 "
+            self.app.query_one("#save", Button).press()
+            await self.settle(pilot)
+            saved = next(call[1] for call in self.api.calls if call[0] == "update_settings")
+            self.assertEqual(saved["hub"], {"address_mode": "ip", "host_name": "", "host_ip": "192.168.0.170"})
+
+    async def open_websites(self, pilot):
+        await pilot.press("9")
+        await self.settle(pilot)
+        return self.app.query_one("#hub-table", DataTable)
+
+    def names(self, table):
+        return [table.get_row_at(row)[0] for row in range(table.row_count)]
+
+    async def test_websites_tab_lists_filters_and_sorts(self):
+        async with self.app.run_test(size=(140, 60)) as pilot:
+            table = await self.open_websites(pilot)
+            # Hidden sites stay out until asked for; the name sort is first.
+            self.assertEqual(self.names(table), ["Example", "Stock Bank", "Teacher Assistant"])
+            self.assertIn("ronny-server", str(self.app.query_one("#hub-info", Static).render()))
+            self.assertIn("8000", str(self.app.query_one("#hub-other", Static).render()))
+
+            self.app.query_one("#hub-search", Input).value = "5173"
+            await self.settle(pilot)
+            self.assertEqual(self.names(table), ["Teacher Assistant"])
+            self.app.query_one("#hub-search", Input).value = ""
+            self.app.query_one("#hub-tag", Select).value = "AI"
+            await self.settle(pilot)
+            self.assertEqual(self.names(table), ["Example", "Teacher Assistant"])
+            self.app.query_one("#hub-tag", Select).value = ALL_TAGS
+            await self.settle(pilot)
+
+            table.focus()
+            await pilot.press("o")
+            self.assertEqual(self.names(table)[0], "Stock Bank")
+            await pilot.press("h")
+            self.assertEqual(self.names(table), ["Old App"])
+
+    async def test_websites_enter_copies_the_address_and_counts_a_visit(self):
+        async with self.app.run_test(size=(140, 60)) as pilot:
+            table = await self.open_websites(pilot)
+            with mock.patch.object(self.app, "copy_to_clipboard") as copy:
+                await self.select_row(pilot, "#hub-table", 1)
+            copy.assert_called_once_with("http://ronny-server:8787")
+            self.assertIn(("hub_visit", "port-8787"), self.api.calls)
+            self.assertEqual(table.row_count, 3)
+
+    async def test_websites_scan_add_and_edit(self):
+        async with self.app.run_test(size=(140, 60)) as pilot:
+            table = await self.open_websites(pilot)
+            table.focus()
+            await pilot.press("s")
+            await self.settle(pilot)
+            self.assertIn(("hub_scan",), self.api.calls)
+
+            await pilot.press("a")
+            await self.settle(pilot)
+            screen = self.app.screen
+            self.assertIsInstance(screen, SiteScreen)
+            screen.query_one("#site-target", Input).value = "github.com"
+            screen.query_one("#site-tags", Input).value = "Dev, Code,"
+            screen.query_one("#save-site", Button).press()
+            await self.settle(pilot)
+            self.assertIn(("hub_add_site", {"name": "", "tags": ["Dev", "Code"], "url": "github.com", "kind": "internet"}), self.api.calls)
+
+            await pilot.press("a")
+            await self.settle(pilot)
+            self.app.screen.query_one("#site-target", Input).value = "8000"
+            self.app.screen.query_one("#save-site", Button).press()
+            await self.settle(pilot)
+            self.assertIn(("hub_add_site", {"name": "", "tags": [], "kind": "server", "port": 8000}), self.api.calls)
+
+            table.focus()
+            table.move_cursor(row=2)
+            await pilot.press("e")
+            await self.settle(pilot)
+            self.app.screen.query_one("#site-name", Input).value = "School"
+            self.app.screen.query_one("#save-site", Button).press()
+            await self.settle(pilot)
+            self.assertIn(("hub_update_site", "port-5173", {"name": "School", "tags": ["School", "AI"]}), self.api.calls)
+
+    async def test_websites_hide_needs_no_confirmation_but_delete_does(self):
+        async with self.app.run_test(size=(140, 60)) as pilot:
+            table = await self.open_websites(pilot)
+            table.focus()
+            table.move_cursor(row=2)
+            await pilot.press("x")
+            await self.settle(pilot)
+            self.assertIn(("hub_delete_site", "port-5173"), self.api.calls)
+
+            table.move_cursor(row=0)
+            await pilot.press("x")
+            await self.settle(pilot)
+            self.assertIsInstance(self.app.screen, ConfirmScreen)
+            self.assertNotIn(("hub_delete_site", "web-1"), self.api.calls)
+            await pilot.press("y")
+            await self.settle(pilot)
+            self.assertIn(("hub_delete_site", "web-1"), self.api.calls)
+
     async def test_terminal_refuses_unsafe_usernames(self):
         async with self.app.run_test(size=(140, 50)) as pilot:
             await pilot.press("2")
@@ -350,6 +500,16 @@ class TuiTest(unittest.IsolatedAsyncioTestCase):
 
 
 class HelperTest(unittest.TestCase):
+    def test_site_search_needs_every_word_and_the_tag(self):
+        site = hub_site("port-1", "Teacher Assistant", port=5173, tags=["School"])
+        self.assertTrue(site_matches(site, "teacher 5173", ALL_TAGS))
+        self.assertTrue(site_matches(site, "school", "School"))
+        self.assertFalse(site_matches(site, "teacher chef", ALL_TAGS))
+        self.assertFalse(site_matches(site, "", "Money"))
+
+    def test_parse_tags_skips_blanks(self):
+        self.assertEqual(parse_tags(" a, b ,,"), ["a", "b"])
+
     def test_parse_links_skips_incomplete_lines(self):
         self.assertEqual(
             parse_links("a|A|/a\nbroken|x\n\n b | B | http://b \n"),

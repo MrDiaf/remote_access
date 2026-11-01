@@ -1,4 +1,4 @@
-"""Blocking client for the server-control-panel backend API.
+"""Blocking client for the RonnyHub backend API.
 
 Mirrors frontend/src/api/client.ts. The app calls it from worker threads.
 """
@@ -53,7 +53,7 @@ class Api:
         return self._request("GET", "/api/settings")
 
     def update_settings(self, settings: dict) -> dict:
-        body = {key: settings[key] for key in ("server_name", "links", "allowed_containers", "remote_input")}
+        body = {key: settings[key] for key in ("server_name", "links", "allowed_containers", "remote_input", "hub")}
         return self._request("PUT", "/api/settings", body)
 
     def system(self) -> dict:
@@ -95,6 +95,24 @@ class Api:
 
     def network_report(self, hours: int) -> dict:
         return self._request("GET", f"/api/network/report?hours={int(hours)}")
+
+    def hub(self) -> dict:
+        return self._request("GET", "/api/hub")
+
+    def hub_scan(self) -> dict:
+        return self._request("POST", "/api/hub/scan", timeout=120)
+
+    def hub_add_site(self, site: dict) -> dict:
+        return self._request("POST", "/api/hub/sites", site)
+
+    def hub_update_site(self, site_id: str, update: dict) -> dict:
+        return self._request("PUT", f"/api/hub/sites/{urllib.parse.quote(site_id, safe='')}", update)
+
+    def hub_delete_site(self, site_id: str) -> dict:
+        return self._request("DELETE", f"/api/hub/sites/{urllib.parse.quote(site_id, safe='')}")
+
+    def hub_visit(self, site_id: str) -> None:
+        self._request("POST", f"/api/hub/sites/{urllib.parse.quote(site_id, safe='')}/visit")
 
     def steam(self) -> dict:
         return self._request("GET", "/api/steam")

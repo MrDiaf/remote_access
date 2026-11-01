@@ -1,6 +1,6 @@
 # Agent Handoff
 
-Last refreshed: 2026-10-09
+Last refreshed: 2026-11-01
 
 ## Why This File Exists
 
@@ -15,7 +15,10 @@ the authority for that milestone's execution details.
 
 ## Current State
 
-The product is `server-control-panel`, a Docker Compose based homelab control
+The product is branded **RonnyHub** (user decision, 2026-11-01: a harmless joke
+on Pornhub's name and orange-and-black look; never add NSFW content). Internal
+names stay `server-control-panel` / `scp-*`: renaming the Compose project would
+orphan the Docker volumes. It is a Docker Compose based homelab control
 portal. Its primary purpose is to let the user open one private dashboard URL
 from a desktop or phone, enter Guacamole, and control the actual Ubuntu server
 desktop in the browser.
@@ -85,6 +88,16 @@ the data volume. It shows loss and latency graphs and problem periods, each
 with a home-or-provider verdict from the router's loss, and a copyable
 plain-text report. See milestone 08.
 
+Added on 2026-11-01: the RonnyHub theme (top bar instead of sidebar, dark tokens
+in `app.css`) and a Websites page (TUI tab 9), now the landing page; `#remote`
+is one click away and still the primary remote-control feature. `backend/app/hub.py` reads
+the host's listening sockets through `/host-root` once a day (and on Scan now),
+sends `GET /` to each port other devices can reach, and lists those that answer
+with HTML. Saved in `hub.json` in the data volume. Links use the host name or IP
+from Settings. The user also adds internet sites, tags, and names. See milestone
+09. Verified on a throwaway stack, and the user deployed it with `make up` the
+same day; the user has not yet confirmed it from a phone.
+
 The next unfinished areas are:
 
 1. a Docker-based development workflow that does not require host npm;
@@ -146,6 +159,9 @@ physical-screen path.
   it that way.
 - Container and host controls must be allowlisted. Dangerous host actions must
   require confirmation.
+- The Websites scan only sends `GET /` to host ports other devices can already
+  reach and reads the page title. The backend never fetches internet sites the
+  user adds (no SSRF path), and only `http(s)` addresses can become links.
 - The only host action that crosses from a container to the host is Steam
   control. It uses an SSH key restricted by `restrict,command=` to a script
   that accepts only `status`/`start`/`stop`. Any new host action must use the
@@ -178,6 +194,15 @@ physical-screen path.
   the old preference.
 
 ## Known Unfinished Work
+
+### `make up` can time out on a freshly created guacd
+
+Found 2026-11-01, not fixed. The `guacamole/guacd` image has a 5-minute health
+check interval, so a new container stays `health: starting` longer than the
+180 s `--wait-timeout`, and `make up` very likely stops there, before the host
+setup, keyboard layout, and URL steps. The containers themselves keep running.
+Running `make up` again after 5 minutes passes. A short `healthcheck` on `guacd`
+in `docker-compose.yml` should fix it.
 
 ### Containerized development
 
@@ -223,6 +248,11 @@ Important commands:
 - `make up`: create `.env` if missing, preflight checks, build, start every
   service, wait for healthy, run the host setup (prompts only for missing
   steps), apply the remote keyboard layout, and print URLs. Safe to repeat.
+- `make up-lite`: start everything except the `remote` (Guacamole) and
+  `stream` (Moonlight-Web) profile containers, and stop those if they run
+  (they stay stopped after a reboot). No host setup and no keyboard-layout
+  step. Added 2026-10-15 so the user can compare network quality with and
+  without remote desktop.
 - `make down` (also `make shutdown` / `make maintenance-stop`): stop every
   service and keep volumes.
 - `make doctor`: read-only reboot readiness check (`scripts/check-host.sh`),
@@ -246,7 +276,7 @@ Important state:
 - Example configuration lives under `config/*.example.yml`.
 - Local `config/*.yml` files override the examples when present.
 - UI settings are stored in the backend data volume as
-  `settings.override.yml`.
+  `settings.override.yml`. The Websites list is `hub.json` beside it.
 - The backend sees host-mounted media read-only at `/host-media` and
   `/host-mnt`; the host roots default to `/run/media` and `/mnt` and can be
   changed with `HOST_MEDIA_PATH` and `HOST_MOUNT_PATH`.

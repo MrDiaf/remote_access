@@ -12,6 +12,13 @@ links:
     label: Cockpit
     url: https://server-ip:9090/
 
+# How links on the Websites page reach this server. address_mode is name or ip.
+# Leave host_name and host_ip blank to use the detected hostname and LAN address.
+hub:
+  address_mode: name
+  host_name: ""
+  host_ip: ""
+
 docker:
   allowed_containers:
     - scp-portainer

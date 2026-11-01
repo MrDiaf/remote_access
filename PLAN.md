@@ -98,6 +98,17 @@ Status: implemented; waiting for confirmation on the real server.
 - [x] The page renders on desktop and phone without horizontal overflow
 - [ ] User confirms the Copy button and a multi-day graph on the real server
 
+## Milestone 09 — RonnyHub theme and website hub (`guidelines/milestones/09-website-hub.md`)
+
+Status: implemented; waiting for confirmation on the real server.
+
+- [x] `make test` covers discovery, naming, scans, tags, address settings, and the TUI Websites tab
+- [x] A throwaway stack on this server finds the real websites and names them
+- [x] Browser walkthrough passes at desktop and phone width without horizontal overflow
+- [x] Every page uses the orange-and-black theme; the chart palette passes the validator on dark
+- [ ] After `make up` on the live stack, the user confirms the hub, including links from a phone
+- [ ] A site started later appears by itself within a day
+
 ## Backlog (no milestone file yet)
 
 These are described in `handoff.md` under "Known Unfinished Work". Write a

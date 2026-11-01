@@ -1,17 +1,6 @@
-import {
-  Activity,
-  Boxes,
-  Home,
-  Monitor,
-  PlaySquare,
-  ServerCog,
-  Settings,
-  SquareTerminal,
-  Wifi
-} from 'lucide-react';
 import type { ReactNode } from 'react';
 
-export type PageKey = 'home' | 'network' | 'docker' | 'remote' | 'terminal' | 'services' | 'actions' | 'settings';
+export type PageKey = 'hub' | 'home' | 'network' | 'docker' | 'remote' | 'terminal' | 'services' | 'actions' | 'settings';
 
 type LayoutProps = {
   activePage: PageKey;
@@ -20,15 +9,16 @@ type LayoutProps = {
   children: ReactNode;
 };
 
-const navItems: Array<{ key: PageKey; label: string; icon: typeof Home }> = [
-  { key: 'remote', label: 'Remote Desktop', icon: Monitor },
-  { key: 'terminal', label: 'Terminal', icon: SquareTerminal },
-  { key: 'services', label: 'Services', icon: Activity },
-  { key: 'home', label: 'Status', icon: Home },
-  { key: 'network', label: 'Network', icon: Wifi },
-  { key: 'docker', label: 'Docker', icon: Boxes },
-  { key: 'actions', label: 'Actions', icon: PlaySquare },
-  { key: 'settings', label: 'Settings', icon: Settings }
+const navItems: Array<{ key: PageKey; label: string }> = [
+  { key: 'hub', label: 'Websites' },
+  { key: 'remote', label: 'Remote Desktop' },
+  { key: 'terminal', label: 'Terminal' },
+  { key: 'services', label: 'Services' },
+  { key: 'home', label: 'Status' },
+  { key: 'network', label: 'Network' },
+  { key: 'docker', label: 'Docker' },
+  { key: 'actions', label: 'Actions' },
+  { key: 'settings', label: 'Settings' }
 ];
 
 export function Layout({
@@ -39,36 +29,32 @@ export function Layout({
 }: LayoutProps) {
   return (
     <div className="shell">
-      <aside className="sidebar">
-        <div className="brand">
-          <ServerCog size={28} aria-hidden="true" />
-          <div>
-            <strong>{serverName}</strong>
-            <span>server-control-panel</span>
-          </div>
+      <header className="topbar">
+        <div className="topbarRow">
+          <a className="logo" href="#hub" aria-label="RonnyHub, go to Websites">
+            <span>Ronny</span>
+            <span className="logoHub">Hub</span>
+          </a>
+          <span className="topbarServer">
+            {serverName}
+            <span className="topbarAccess"> · LAN/Tailscale access</span>
+          </span>
         </div>
 
         <nav className="nav" aria-label="Primary">
-          {navItems.map((item) => {
-            const Icon = item.icon;
-            return (
-              <button
-                key={item.key}
-                className={`navButton ${activePage === item.key ? 'active' : ''}`}
-                type="button"
-                onClick={() => onNavigate(item.key)}
-              >
-                <Icon size={18} aria-hidden="true" />
-                <span>{item.label}</span>
-              </button>
-            );
-          })}
+          {navItems.map((item) => (
+            <button
+              key={item.key}
+              className={`navButton ${activePage === item.key ? 'active' : ''}`}
+              type="button"
+              aria-current={activePage === item.key ? 'page' : undefined}
+              onClick={() => onNavigate(item.key)}
+            >
+              {item.label}
+            </button>
+          ))}
         </nav>
-
-        <div className="sidebarFooter">
-          <span>LAN/Tailscale access</span>
-        </div>
-      </aside>
+      </header>
 
       <main className="main">{children}</main>
     </div>

@@ -8,12 +8,13 @@ GUACAMOLE_VERSION ?= 1.6.0
 BACKUP_DIR ?= backups
 BACKUP_FILE ?= $(BACKUP_DIR)/server-control-panel-$$(date +%Y%m%d-%H%M%S).tar.gz
 
-.PHONY: help setup env setup-host up tui stream-up stream-down install-sunshine down shutdown maintenance-stop refresh restart build logs ps status doctor test preflight remote-up remote-down apply-remote-input guacamole-init check-remote install-host-remote-desktop enable-physical-screen enable-steam-control data-dirs backend-shell frontend-shell db-shell clean backup restore
+.PHONY: help setup env setup-host up up-lite urls tui stream-up stream-down install-sunshine down shutdown maintenance-stop refresh restart build logs ps status doctor test preflight remote-up remote-down apply-remote-input guacamole-init check-remote install-host-remote-desktop enable-physical-screen enable-steam-control data-dirs backend-shell frontend-shell db-shell clean backup restore
 
 help:
-	@printf "server-control-panel commands\n\n"
+	@printf "RonnyHub commands\n\n"
 	@printf "Everyday\n"
 	@printf "  make up                Set up and start everything; asks about any host step still missing\n"
+	@printf "  make up-lite           Start everything except remote desktop (Guacamole, stream); stops those\n"
 	@printf "  make down              Stop everything (keeps all data)\n"
 	@printf "  make status            Show container status\n"
 	@printf "  make doctor            Check boot autostart, terminal SSH, and remote desktop\n"
@@ -79,12 +80,27 @@ up: preflight guacamole-init data-dirs
 	$(COMPOSE) up -d --build --wait --wait-timeout 180
 	@-COMPOSE_CMD="$(COMPOSE)" ./scripts/setup-host.sh
 	@-$(MAKE) --no-print-directory apply-remote-input
+	@$(MAKE) --no-print-directory urls
+
+# Everything except the remote-desktop containers (the Guacamole stack and the
+# Moonlight-Web stream), for when the connection must stay quiet. Running ones
+# are stopped, and stay stopped after a reboot; `make up` brings them back.
+up-lite: preflight data-dirs
+	-$(COMPOSE) --profile stream stop guacamole guacd guacamole-db moonlight-web
+	docker compose $(GPU_COMPOSE) up -d --build --wait --wait-timeout 180
+	@$(MAKE) --no-print-directory urls
+
+urls:
 	@port=$$(sed -n 's/^DASHBOARD_HTTP_PORT=//p' .env | tail -n 1); port=$${port:-8080}; \
 	ip=$$(hostname -I 2>/dev/null | awk '{print $$1}'); ip=$${ip:-localhost}; \
-	printf "\nserver-control-panel is running.\n\n"; \
+	printf "\nRonnyHub is running.\n\n"; \
 	printf "  Dashboard:  http://%s:%s\n" "$$ip" "$$port"; \
 	printf "  Terminal:   http://%s:%s/#terminal\n" "$$ip" "$$port"; \
-	printf "  Guacamole:  http://%s:%s/guacamole/\n\n" "$$ip" "$$port"; \
+	if [ "$$(docker inspect -f '{{.State.Running}}' scp-guacamole 2>/dev/null)" = true ]; then \
+		printf "  Guacamole:  http://%s:%s/guacamole/\n\n" "$$ip" "$$port"; \
+	else \
+		printf "  Remote desktop: off (lite mode). make up turns it back on.\n\n"; \
+	fi; \
 	printf "Containers start again by themselves after a reboot.\n"; \
 	printf "Run 'make doctor' to check that the whole server is ready for that.\n"
 
@@ -156,7 +172,7 @@ doctor:
 	@./scripts/check-remote-desktop.sh
 
 test: data-dirs
-	$(COMPOSE) run --rm --no-deps -v $(CURDIR)/backend/tests:/app/tests:ro backend python -m unittest discover -s tests -v
+	$(COMPOSE) run --rm --build --no-deps -v $(CURDIR)/backend/tests:/app/tests:ro backend python -m unittest discover -s tests -v
 	$(COMPOSE) --profile tui run --rm --build --no-deps -v $(CURDIR)/tui/tests:/app/tests:ro tui python -m unittest discover -s tests -v
 
 remote-up: guacamole-init
