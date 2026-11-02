@@ -8,13 +8,73 @@ import {
   localKeyboardLayoutOptions,
   remoteKeyboardLayoutOptions
 } from '../remoteInputOptions';
+import { type Theme, THEME_VERSION, isCurrent, themes } from '../themes/registry';
 
 type SettingsPageProps = {
   settings: DashboardSettings | null;
   onSaved: (settings: DashboardSettings) => void;
+  theme: Theme;
+  onThemeChange: (theme: Theme) => Promise<void>;
 };
 
-export function SettingsPage({ settings, onSaved }: SettingsPageProps) {
+function ThemePanel({ theme, onThemeChange }: Pick<SettingsPageProps, 'theme' | 'onThemeChange'>) {
+  const [switching, setSwitching] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function choose(next: Theme) {
+    setSwitching(true);
+    setError(null);
+    try {
+      await onThemeChange(next);
+    } catch {
+      setError(`Could not load ${next.name}. Check the connection and try again.`);
+    } finally {
+      setSwitching(false);
+    }
+  }
+
+  return (
+    <section className="panel formPanel">
+      <div className="panelHeader compact">
+        <h2>Theme</h2>
+        <p className="subtle">Applies right away and is remembered on this browser only.</p>
+      </div>
+      {error ? <p className="formError">{error}</p> : null}
+      <div className="themeGrid">
+        {themes.map((item) => {
+          const current = isCurrent(item);
+          return (
+            <button
+              key={item.id}
+              className={item.id === theme.id ? 'themeCard active' : 'themeCard'}
+              type="button"
+              aria-pressed={item.id === theme.id}
+              disabled={!current || switching}
+              onClick={() => void choose(item)}
+            >
+              <span className="themeSwatch" style={{ background: item.preview.page }} aria-hidden="true">
+                <span style={{ background: item.preview.surface }} />
+                <span style={{ background: item.preview.primary }} />
+              </span>
+              <span className="themeTitle">
+                <strong>{item.name}</strong>
+                {item.sfw ? <span className="statusBadge good">Safe for work</span> : null}
+                {current ? null : <span className="statusBadge warn">Needs update</span>}
+              </span>
+              <span className="themeNote">
+                {current
+                  ? item.description
+                  : `Built for theme version ${item.builtFor}; this dashboard uses version ${THEME_VERSION}. It stays off until its file is updated.`}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+
+export function SettingsPage({ settings, onSaved, theme, onThemeChange }: SettingsPageProps) {
   const [serverName, setServerName] = useState(settings?.server_name || '');
   const [remoteInput, setRemoteInput] = useState<RemoteInputSettings>(settings?.remote_input || defaultRemoteInput);
   const [hub, setHub] = useState<HubSettings>(settings?.hub || { address_mode: 'name', host_name: '', host_ip: '' });
@@ -108,6 +168,8 @@ export function SettingsPage({ settings, onSaved }: SettingsPageProps) {
 
       {error ? <div className="notice error">{error}</div> : null}
       {success ? <div className="notice success">{success}</div> : null}
+
+      <ThemePanel theme={theme} onThemeChange={onThemeChange} />
 
       <form className="settingsForm" onSubmit={handleSubmit}>
         <section className="panel formPanel">

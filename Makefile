@@ -8,7 +8,7 @@ GUACAMOLE_VERSION ?= 1.6.0
 BACKUP_DIR ?= backups
 BACKUP_FILE ?= $(BACKUP_DIR)/server-control-panel-$$(date +%Y%m%d-%H%M%S).tar.gz
 
-.PHONY: help setup env setup-host up up-lite urls tui stream-up stream-down install-sunshine down shutdown maintenance-stop refresh restart build logs ps status doctor test preflight remote-up remote-down apply-remote-input guacamole-init check-remote install-host-remote-desktop enable-physical-screen enable-steam-control data-dirs backend-shell frontend-shell db-shell clean backup restore
+.PHONY: help setup env setup-host up up-lite urls tui test-tui stream-up stream-down install-sunshine down shutdown maintenance-stop refresh restart build logs ps status doctor test preflight remote-up remote-down apply-remote-input guacamole-init check-remote install-host-remote-desktop enable-physical-screen enable-steam-control data-dirs backend-shell frontend-shell db-shell clean backup restore
 
 help:
 	@printf "RonnyHub commands\n\n"
@@ -18,8 +18,7 @@ help:
 	@printf "  make down              Stop everything (keeps all data)\n"
 	@printf "  make status            Show container status\n"
 	@printf "  make doctor            Check boot autostart, terminal SSH, and remote desktop\n"
-	@printf "  make logs              Follow logs\n"
-	@printf "  make tui               Open the terminal UI (every dashboard feature, no browser)\n\n"
+	@printf "  make logs              Follow logs\n\n"
 	@printf "After git pull / troubleshooting\n"
 	@printf "  make refresh           Rebuild and force-recreate dashboard containers\n"
 	@printf "  make restart           Restart all containers\n"
@@ -28,7 +27,10 @@ help:
 	@printf "  make apply-remote-input  Apply saved keyboard setting to Guacamole RDP connections\n"
 	@printf "  make remote-up         Start only Guacamole, guacd, and PostgreSQL\n"
 	@printf "  make remote-down       Stop only the Guacamole stack\n"
-	@printf "  make test              Run backend and TUI tests in containers\n\n"
+	@printf "  make test              Run backend and frontend tests in containers\n\n"
+	@printf "Deprecated: gets no new features and may be removed\n"
+	@printf "  make tui               Open the terminal UI\n"
+	@printf "  make test-tui          Run the terminal UI tests\n\n"
 	@printf "Experimental: Sunshine + Moonlight-Web stream\n"
 	@printf "  make install-sunshine  Install Sunshine on the host and start it (uses sudo)\n"
 	@printf "  make stream-up         Start Moonlight-Web at /stream/\n"
@@ -109,6 +111,7 @@ setup-host: preflight data-dirs
 	@SETUP_HOST_ASK_ALL=1 COMPOSE_CMD="$(COMPOSE)" ./scripts/setup-host.sh
 
 tui: preflight
+	@printf "make tui is deprecated: it gets no new features and may be removed. Use the dashboard.\n" >&2
 	@port=$$(sed -n 's/^DASHBOARD_HTTP_PORT=//p' .env | tail -n 1); port=$${port:-8080}; \
 	ip=$$(hostname -I 2>/dev/null | awk '{print $$1}'); ip=$${ip:-localhost}; \
 	SCP_DASHBOARD_URL="http://$$ip:$$port" $(COMPOSE) --profile tui run --rm --build tui
@@ -173,6 +176,10 @@ doctor:
 
 test: data-dirs
 	$(COMPOSE) run --rm --build --no-deps -v $(CURDIR)/backend/tests:/app/tests:ro backend python -m unittest discover -s tests -v
+	docker build --quiet --target build -t scp-frontend-test ./frontend
+	docker run --rm scp-frontend-test npm test
+
+test-tui: data-dirs
 	$(COMPOSE) --profile tui run --rm --build --no-deps -v $(CURDIR)/tui/tests:/app/tests:ro tui python -m unittest discover -s tests -v
 
 remote-up: guacamole-init

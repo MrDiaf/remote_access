@@ -1067,6 +1067,11 @@ class ServerControlPanelApp(App):
         )
         self.theme = "ronnyhub"
         self.load_title()
+        self.notify(
+            "The terminal UI is deprecated: it gets no new features and may be removed. Use the dashboard.",
+            severity="warning",
+            timeout=10,
+        )
 
     @work(group="title")
     async def load_title(self) -> None:

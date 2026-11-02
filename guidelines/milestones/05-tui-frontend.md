@@ -1,5 +1,19 @@
 # Milestone 05 — Terminal UI (TUI) frontend
 
+## Deprecated
+
+Deprecated on 2026-11-02 by user decision: it is rarely used. It is frozen, not
+removed.
+
+- `make tui` still works. It prints a deprecation notice, and the TUI shows one
+  when it opens.
+- New browser features no longer need a matching TUI tab. Themes have none.
+- `make test` no longer builds or runs the TUI tests; `make test-tui` does.
+- The open "user confirms" criterion below is no longer pursued.
+
+The rest of this file is the history of how it was built. Its parity table and
+`make test` notes describe the state before deprecation.
+
 ## Objective
 
 Offer every dashboard feature in a keyboard-driven terminal UI, so the server

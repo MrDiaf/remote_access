@@ -1,0 +1,29 @@
+/* See THEME_VERSION in registry.ts before changing tokens. Unset tokens use the base in app.css. */
+:root[data-theme='ronnyhub'] {
+  --bg: #000;
+  --surface: #161616;
+  --surface-muted: #1f1f1f;
+  --line: #303030;
+  --line-strong: #565656;
+  --line-soft: #262626;
+  --text: #fff;
+  --muted: #ababab;
+  --nav-text: #d8d8d8;
+  --chip-text: #e6e6e6;
+  --input-bg: #0c0c0c;
+  --primary: #ff9000;
+  --primary-strong: #ffa733;
+  --primary-tint: rgba(255, 144, 0, 0.14);
+  --on-primary: #000;
+  --focus-ring: rgba(255, 144, 0, 0.25);
+  --danger: #e5484d;
+  --on-danger: #fff;
+  --logo-mark-bg: #ff9000;
+  --logo-mark-text: #000;
+  --toolbar-bg: rgba(22, 22, 22, 0.94);
+  --shadow: 0 12px 30px rgba(0, 0, 0, 0.6);
+  --chart-grid: #2b2b2b;
+  --chart-crosshair: #7a7a7a;
+  --thumb-start: 38% 17%;
+  --thumb-end: 45% 7%;
+}

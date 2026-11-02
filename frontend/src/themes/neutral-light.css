@@ -1,0 +1,53 @@
+/* See THEME_VERSION in registry.ts before changing tokens. Unset tokens use the base in app.css. */
+:root[data-theme='neutral-light'] {
+  color-scheme: light;
+  --bg: #f4f5f7;
+  --surface: #fff;
+  --surface-muted: #f0f1f4;
+  --line: #d9dce1;
+  --line-strong: #8b919a;
+  --line-soft: #e4e6ea;
+  --text: #1a1d21;
+  --muted: #565c66;
+  --nav-text: #3a4048;
+  --chip-text: #2c3138;
+  --input-bg: #fff;
+  --topbar-bg: #fff;
+  --primary: #1f5fbf;
+  --primary-strong: #184e9f;
+  --primary-tint: rgba(31, 95, 191, 0.1);
+  --on-primary: #fff;
+  --focus-ring: rgba(31, 95, 191, 0.25);
+  --danger: #c8322f;
+  --on-danger: #fff;
+  --warning: #9a6400;
+  --success: #0f7f4c;
+  --icon-bad: #b3312e;
+  --badge-good-text: #0b6b3f;
+  --badge-good-bg: #dff5e9;
+  --badge-bad-text: #a32320;
+  --badge-bad-bg: #fde8e7;
+  --badge-warn-text: #7a5200;
+  --badge-warn-bg: #fbefd5;
+  --badge-neutral-text: #4a5058;
+  --badge-neutral-bg: #e8eaee;
+  --notice-error-text: #8f1f1c;
+  --notice-error-line: #f0b7b4;
+  --notice-error-bg: #fdeeed;
+  --notice-success-text: #0b5f38;
+  --notice-success-line: #a8dcc1;
+  --notice-success-bg: #e8f7ef;
+  --overlay: rgba(15, 23, 42, 0.45);
+  --toolbar-bg: rgba(255, 255, 255, 0.95);
+  --shadow: 0 12px 30px rgba(15, 23, 42, 0.12);
+  --shadow-soft: 0 8px 24px rgba(15, 23, 42, 0.12);
+  /* Chart series, categorical slots 1-4 (validated as a set on #fff; the legend and report table carry identity). */
+  --series-1: #2a78d6;
+  --series-2: #eb6834;
+  --series-3: #1baf7a;
+  --series-4: #eda100;
+  --chart-grid: #e4e6ea;
+  --chart-crosshair: #8b919a;
+  --thumb-start: 55% 90%;
+  --thumb-end: 45% 80%;
+}

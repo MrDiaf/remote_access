@@ -45,11 +45,11 @@ Status: implemented; waiting for confirmation on the real server.
 
 ## Milestone 05 — Terminal UI frontend (`guidelines/milestones/05-tui-frontend.md`)
 
-Status: implemented; waiting for confirmation on the real server.
+Status: deprecated (2026-11-02, user decision). Frozen, still runs; no new features. The open item is no longer pursued.
 
 - [x] `make tui` opens the TUI against the running stack
 - [x] Every tab loads real data from the running backend
-- [x] Headless Textual tests drive every tab and pass in `make test`
+- [x] Headless Textual tests drive every tab and pass (now `make test-tui`)
 - [x] Confirmation rules match the browser
 - [x] Unsafe SSH usernames refused
 - [ ] User confirms the TUI works on the real server
@@ -108,6 +108,18 @@ Status: implemented; waiting for confirmation on the real server.
 - [x] Every page uses the orange-and-black theme; the chart palette passes the validator on dark
 - [ ] After `make up` on the live stack, the user confirms the hub, including links from a phone
 - [ ] A site started later appears by itself within a day
+
+## Milestone 10 — Versioned website themes (`guidelines/milestones/10-themes.md`)
+
+Status: implemented; waiting for confirmation on the real server.
+
+- [x] `make test` covers fallback rules, version bumps, unknown tokens, and raw colors in `app.css`
+- [x] RonnyHub renders the same colors as the live site on all nine pages
+- [x] No RonnyHub orange or brand text on any page in Neutral and Neutral Light, apart from the Settings picker
+- [x] Only the active theme's file is fetched, on first load and after a reload
+- [x] A `THEME_VERSION = 2` build with no theme file edited builds, passes its tests, and parks old themes on Neutral
+- [x] Desktop and phone width without horizontal overflow or JS errors
+- [ ] After deploying to the live stack, the user switches themes on a real desktop and phone
 
 ## Backlog (no milestone file yet)
 

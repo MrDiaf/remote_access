@@ -1,33 +1,80 @@
+/*
+ * The theme contract. These tokens are the Neutral theme and the default for any
+ * token a theme does not set, so they must never carry a brand's colors: a theme
+ * that needs an update falls back to them. See THEME_VERSION in themes/registry.ts.
+ * A new token should default to an older token where it can, so old themes adapt.
+ */
 :root {
   color-scheme: dark;
   font-family:
     Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  background: #000;
-  color: #fff;
+  background: var(--bg);
+  color: var(--text);
   font-synthesis: none;
   letter-spacing: 0;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
-  --surface: #161616;
-  --surface-muted: #1f1f1f;
-  --line: #303030;
-  --line-strong: #565656;
-  --text: #fff;
-  --muted: #ababab;
-  --primary: #ff9000;
-  --primary-strong: #ffa733;
-  --primary-tint: rgba(255, 144, 0, 0.14);
-  --on-primary: #000;
-  --accent: #ff9000;
-  --danger: #e5484d;
+  --bg: #101317;
+  --surface: #181c21;
+  --surface-muted: #20252b;
+  --line: #30363e;
+  --line-strong: #59616c;
+  --line-soft: #272c33;
+  --text: #f2f4f7;
+  --muted: #a8b0ba;
+  --nav-text: #d3d8de;
+  --chip-text: #e3e6ea;
+  --input-bg: #0c0f12;
+  --topbar-bg: var(--bg);
+  --topbar-text: var(--text);
+  --logo-text: var(--topbar-text);
+  --logo-mark-bg: transparent;
+  --logo-mark-text: var(--primary);
+  --primary: #6aa5f8;
+  --primary-strong: #8ab8fa;
+  --primary-tint: rgba(106, 165, 248, 0.14);
+  --on-primary: #08111d;
+  --accent: var(--primary);
+  --focus-ring: rgba(106, 165, 248, 0.25);
+  --danger: #ee5a5f;
+  --on-danger: #08111d;
   --warning: #f5b342;
   --success: #3dd68c;
+  --icon-bad: #ff8582;
+  --badge-good-text: #7ae0ad;
+  --badge-good-bg: #10301f;
+  --badge-bad-text: #ff9d9a;
+  --badge-bad-bg: #3b1514;
+  --badge-warn-text: #ffc56b;
+  --badge-warn-bg: #3a2a0b;
+  --badge-neutral-text: #c9c9c9;
+  --badge-neutral-bg: #2a2a2a;
+  --notice-error-text: #ffb4b1;
+  --notice-error-line: #6d2422;
+  --notice-error-bg: #2a1110;
+  --notice-success-text: #8ce6b7;
+  --notice-success-line: #1d5a3b;
+  --notice-success-bg: #0e2519;
+  --overlay: rgba(0, 0, 0, 0.7);
+  --toolbar-bg: rgba(24, 28, 33, 0.94);
   --shadow: 0 12px 30px rgba(0, 0, 0, 0.6);
-  /* Chart series, categorical slots 1-4 (validated as a set on #161616). */
+  --shadow-soft: 0 8px 24px rgba(0, 0, 0, 0.2);
+  /* Behind a remote desktop or terminal, whose own picture is dark in every theme. */
+  --frame-bg: #000;
+  /* Sit on thumbnails and favicons, which do not follow the page colors. */
+  --image-badge-text: #fff;
+  --image-badge-bg: rgba(0, 0, 0, 0.82);
+  --favicon-tile: #fff;
+  /* Chart series, categorical slots 1-4 (validated as a set on #181c21 and #161616). */
   --series-1: #3987e5;
   --series-2: #d95926;
   --series-3: #199e70;
   --series-4: #c98500;
+  --chart-grid: #2b3037;
+  --chart-crosshair: #7b838d;
+  /* Saturation and lightness of the thumbnail gradient; the hue comes from the site name. */
+  --thumb-start: 22% 20%;
+  --thumb-end: 28% 10%;
 }
 
 * {
@@ -38,7 +85,7 @@ body {
   margin: 0;
   min-width: 320px;
   min-height: 100vh;
-  background: #000;
+  background: var(--bg);
 }
 
 button,
@@ -76,8 +123,8 @@ a {
 }
 
 .topbar {
-  color: #fff;
-  background: #000;
+  color: var(--topbar-text);
+  background: var(--topbar-bg);
 }
 
 .topbarRow {
@@ -94,7 +141,7 @@ a {
   display: inline-flex;
   align-items: center;
   gap: 3px;
-  color: #fff;
+  color: var(--logo-text);
   font-family: Arial, Helvetica, sans-serif;
   font-size: 1.7rem;
   font-weight: 700;
@@ -105,8 +152,8 @@ a {
 
 .logoHub {
   padding: 4px 6px;
-  color: #000;
-  background: var(--primary);
+  color: var(--logo-mark-text);
+  background: var(--logo-mark-bg);
   border-radius: 5px;
 }
 
@@ -126,8 +173,8 @@ a {
   padding: 0 18px;
   overflow-x: auto;
   background: var(--surface);
-  border-top: 1px solid #262626;
-  border-bottom: 1px solid #262626;
+  border-top: 1px solid var(--line-soft);
+  border-bottom: 1px solid var(--line-soft);
   scrollbar-width: none;
 }
 
@@ -135,7 +182,7 @@ a {
   flex: 0 0 auto;
   min-height: 44px;
   padding: 0 12px;
-  color: #d8d8d8;
+  color: var(--nav-text);
   background: transparent;
   border: 0;
   border-bottom: 3px solid transparent;
@@ -229,7 +276,7 @@ a {
 }
 
 .button.danger {
-  color: #fff;
+  color: var(--on-danger);
   background: var(--danger);
 }
 
@@ -371,25 +418,25 @@ tr:last-child td {
 }
 
 .statusBadge.good {
-  color: #7ae0ad;
-  background: #10301f;
+  color: var(--badge-good-text);
+  background: var(--badge-good-bg);
 }
 
 .statusBadge.bad,
 .dangerPill {
-  color: #ff9d9a;
-  background: #3b1514;
+  color: var(--badge-bad-text);
+  background: var(--badge-bad-bg);
 }
 
 .statusBadge.warn,
 .mutedPill {
-  color: #ffc56b;
-  background: #3a2a0b;
+  color: var(--badge-warn-text);
+  background: var(--badge-warn-bg);
 }
 
 .statusBadge.neutral {
-  color: #c9c9c9;
-  background: #2a2a2a;
+  color: var(--badge-neutral-text);
+  background: var(--badge-neutral-bg);
 }
 
 .linkGrid {
@@ -412,7 +459,7 @@ tr:last-child td {
   align-content: start;
   padding: 18px;
   overflow: auto;
-  background: #000;
+  background: var(--frame-bg);
 }
 
 .desktopStageHeader {
@@ -479,7 +526,7 @@ tr:last-child td {
   height: min(76vh, 820px);
   min-height: 620px;
   overflow: hidden;
-  background: #000;
+  background: var(--frame-bg);
   border: 1px solid var(--line);
   border-radius: 8px;
   box-shadow: var(--shadow);
@@ -491,7 +538,7 @@ tr:last-child td {
   height: 100%;
   min-height: 0;
   border: 0;
-  background: #000;
+  background: var(--frame-bg);
 }
 
 .remoteFrameToolbar {
@@ -503,10 +550,10 @@ tr:last-child td {
   align-items: center;
   gap: 8px;
   padding: 6px;
-  background: rgba(22, 22, 22, 0.94);
+  background: var(--toolbar-bg);
   border: 1px solid var(--line-strong);
   border-radius: 8px;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.16);
+  box-shadow: var(--shadow-soft);
 }
 
 .remoteKeyboardSink {
@@ -530,7 +577,7 @@ tr:last-child td {
   opacity: 0.96;
   background: var(--surface);
   border-color: var(--primary);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.22);
+  box-shadow: var(--shadow-soft);
 }
 
 .desktopStage:fullscreen .remoteFrameWrap {
@@ -550,7 +597,7 @@ tr:last-child td {
   align-items: center;
   gap: 22px;
   padding: 24px;
-  color: #fff;
+  color: var(--text);
   background: var(--surface);
   border: 1px solid var(--line);
   border-radius: 8px;
@@ -759,7 +806,7 @@ select,
 textarea {
   width: 100%;
   color: var(--text);
-  background: #0c0c0c;
+  background: var(--input-bg);
   border: 1px solid var(--line-strong);
   border-radius: 8px;
   outline: none;
@@ -787,7 +834,7 @@ input:focus,
 select:focus,
 textarea:focus {
   border-color: var(--accent);
-  box-shadow: 0 0 0 3px rgba(255, 144, 0, 0.25);
+  box-shadow: 0 0 0 3px var(--focus-ring);
 }
 
 .panelHeader.compact {
@@ -839,6 +886,67 @@ textarea:focus {
   justify-self: start;
 }
 
+.themeGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 12px;
+}
+
+.themeCard {
+  min-width: 0;
+  display: grid;
+  gap: 10px;
+  align-content: start;
+  padding: 12px;
+  color: var(--text);
+  text-align: left;
+  background: var(--surface-muted);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+.themeCard:hover:not(:disabled) {
+  border-color: var(--primary);
+}
+
+.themeCard.active {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 1px var(--primary);
+}
+
+.themeSwatch {
+  height: 54px;
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+
+.themeSwatch span {
+  flex: 1;
+  height: 100%;
+  border-radius: 4px;
+}
+
+.themeSwatch span + span {
+  flex: 0 0 34%;
+  height: 16px;
+}
+
+.themeTitle {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+}
+
+.themeNote {
+  color: var(--muted);
+  font-size: 0.88rem;
+}
+
 .notice {
   padding: 14px 16px;
   border-radius: 8px;
@@ -851,15 +959,15 @@ textarea:focus {
 }
 
 .notice.error {
-  color: #ffb4b1;
-  border-color: #6d2422;
-  background: #2a1110;
+  color: var(--notice-error-text);
+  border-color: var(--notice-error-line);
+  background: var(--notice-error-bg);
 }
 
 .notice.success {
-  color: #8ce6b7;
-  border-color: #1d5a3b;
-  background: #0e2519;
+  color: var(--notice-success-text);
+  border-color: var(--notice-success-line);
+  background: var(--notice-success-bg);
 }
 
 .notice pre {
@@ -886,7 +994,7 @@ textarea:focus {
   display: grid;
   place-items: center;
   padding: 18px;
-  background: rgba(0, 0, 0, 0.7);
+  background: var(--overlay);
 }
 
 .modal {
@@ -934,7 +1042,7 @@ textarea:focus {
   height: min(76vh, 820px);
   min-height: 480px;
   overflow: hidden;
-  background: #000;
+  background: var(--frame-bg);
   border: 1px solid var(--line);
   border-radius: 8px;
   box-shadow: var(--shadow);
@@ -945,7 +1053,7 @@ textarea:focus {
   width: 100%;
   height: 100%;
   border: 0;
-  background: #000;
+  background: var(--frame-bg);
 }
 
 .usageHeader {
@@ -1231,17 +1339,17 @@ button.usageRow:hover:not(:disabled) {
 
 .statIcon.status-good {
   color: var(--success);
-  background: #10301f;
+  background: var(--badge-good-bg);
 }
 
 .statIcon.status-warn {
   color: var(--warning);
-  background: #3a2a0b;
+  background: var(--badge-warn-bg);
 }
 
 .statIcon.status-bad {
-  color: #ff8582;
-  background: #3b1514;
+  color: var(--icon-bad);
+  background: var(--badge-bad-bg);
 }
 
 .chartLegend {
@@ -1288,7 +1396,7 @@ button.usageRow:hover:not(:disabled) {
 }
 
 .chartGrid {
-  stroke: #2b2b2b;
+  stroke: var(--chart-grid);
   stroke-width: 1;
 }
 
@@ -1303,7 +1411,7 @@ button.usageRow:hover:not(:disabled) {
 }
 
 .chartCrosshair {
-  stroke: #7a7a7a;
+  stroke: var(--chart-crosshair);
   stroke-width: 1;
 }
 
@@ -1436,7 +1544,7 @@ button.usageRow:hover:not(:disabled) {
 .tagChip {
   min-height: 34px;
   padding: 0 12px;
-  color: #e6e6e6;
+  color: var(--chip-text);
   background: var(--surface-muted);
   border: 1px solid var(--line);
   border-radius: 999px;
@@ -1508,8 +1616,8 @@ button.usageRow:hover:not(:disabled) {
   place-items: center;
   overflow: hidden;
   color: var(--primary);
-  background: linear-gradient(145deg, hsl(var(--thumb-hue) 38% 17%), hsl(var(--thumb-hue) 45% 7%));
-  border: 1px solid #262626;
+  background: linear-gradient(145deg, hsl(var(--thumb-hue) var(--thumb-start)), hsl(var(--thumb-hue) var(--thumb-end)));
+  border: 1px solid var(--line-soft);
   border-radius: 6px;
   text-decoration: none;
   transition: border-color 0.15s ease;
@@ -1543,7 +1651,7 @@ button.usageRow:hover:not(:disabled) {
 /* The light tile keeps dark icons visible on the dark thumbnails. */
 .siteFavicon.loaded {
   padding: 8px;
-  background: #fff;
+  background: var(--favicon-tile);
   opacity: 1;
 }
 
@@ -1558,8 +1666,8 @@ button.usageRow:hover:not(:disabled) {
   align-items: center;
   gap: 4px;
   padding: 2px 6px;
-  color: #fff;
-  background: rgba(0, 0, 0, 0.82);
+  color: var(--image-badge-text);
+  background: var(--image-badge-bg);
   border-radius: 3px;
   font-size: 0.76rem;
   font-weight: 700;
@@ -1585,7 +1693,7 @@ button.usageRow:hover:not(:disabled) {
 
 .siteName {
   overflow: hidden;
-  color: #fff;
+  color: var(--text);
   font-weight: 700;
   line-height: 1.25;
   text-decoration: none;

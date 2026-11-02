@@ -85,7 +85,7 @@ services:
       - terminal-ssh:/home/terminal/.ssh
     restart: unless-stopped
 
-  # Terminal UI, started on demand with `make tui`; `make up` never starts it.
+  # Deprecated terminal UI, started on demand with `make tui`; `make up` never starts it.
   tui:
     build:
       context: ./tui

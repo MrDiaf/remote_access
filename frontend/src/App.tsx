@@ -11,6 +11,8 @@ import { RemoteAccessPage } from './pages/RemoteAccessPage';
 import { ServicesPage } from './pages/ServicesPage';
 import { SettingsPage } from './pages/SettingsPage';
 import { TerminalPage } from './pages/TerminalPage';
+import { applyTheme, saveThemeId } from './themes/apply';
+import type { Theme } from './themes/registry';
 
 const pages: PageKey[] = ['hub', 'remote', 'terminal', 'services', 'home', 'network', 'docker', 'actions', 'settings'];
 
@@ -19,13 +21,20 @@ function pageFromHash(): PageKey {
   return pages.includes(value) ? value : 'hub';
 }
 
-export default function App() {
+export default function App({ initialTheme }: { initialTheme: Theme }) {
   const [settings, setSettings] = useState<DashboardSettings | null>(null);
   const [page, setPage] = useState<PageKey>(pageFromHash());
   const [loading, setLoading] = useState(true);
+  const [theme, setTheme] = useState(initialTheme);
 
   async function loadSettings() {
     setSettings(await api.settings());
+  }
+
+  async function changeTheme(next: Theme) {
+    await applyTheme(next);
+    saveThemeId(next.id);
+    setTheme(next);
   }
 
   function navigate(next: PageKey) {
@@ -59,6 +68,7 @@ export default function App() {
   return (
     <Layout
       activePage={page}
+      theme={theme}
       serverName={settings?.server_name || 'Home Server'}
       onNavigate={navigate}
     >
@@ -70,7 +80,7 @@ export default function App() {
       {page === 'terminal' ? <TerminalPage /> : null}
       {page === 'services' ? <ServicesPage /> : null}
       {page === 'actions' ? <ActionsPage /> : null}
-      {page === 'settings' ? <SettingsPage settings={settings} onSaved={setSettings} /> : null}
+      {page === 'settings' ? <SettingsPage settings={settings} onSaved={setSettings} theme={theme} onThemeChange={changeTheme} /> : null}
     </Layout>
   );
 }

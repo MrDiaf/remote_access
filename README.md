@@ -2,7 +2,8 @@
 
 A private, browser-based hub and control panel for an Ubuntu home server. The
 look is a joke on a certain orange-and-black website; the content is entirely
-safe for work. Inside the code and Docker it is still `server-control-panel`.
+safe for work, and a [neutral theme](#themes) removes the joke too. Inside the
+code and Docker it is still `server-control-panel`.
 
 Open one URL from any computer, tablet, or phone on your LAN or VPN and you get:
 
@@ -17,8 +18,7 @@ Open one URL from any computer, tablet, or phone on your LAN or VPN and you get:
   allowlisted buttons.
 
 Everything runs in Docker Compose on the server itself. Your daily computer only
-needs a browser. Without a browser, `make tui` opens the same features in a
-keyboard-driven terminal UI (see [Terminal UI](#terminal-ui)).
+needs a browser.
 
 ```text
 Browser -> http://server-ip:8080 (dashboard, Caddy)
@@ -104,7 +104,6 @@ make up-lite  # everything except remote desktop (Guacamole, Moonlight-Web strea
 make down     # stop everything; data is kept
 make status   # show containers
 make doctor   # check boot autostart, terminal SSH, and remote desktop
-make tui      # the dashboard as a terminal UI
 make help     # all commands
 ```
 
@@ -205,7 +204,34 @@ What gets listed, and what doesn't:
 - If `ufw` or another firewall blocks containers from reaching the host, the scan
   finds nothing. Allow the Docker bridge, or add the sites by hand.
 
+## Themes
+
+**Settings** > **Theme** changes how the dashboard looks. The choice applies right
+away and is remembered on that browser only, so a work laptop can stay neutral
+while your other devices keep RonnyHub.
+
+| Theme | Look | Safe for work |
+| --- | --- | --- |
+| **RonnyHub** | The orange-and-black joke; the default on a new browser | No |
+| **Neutral** | Plain dark, named Server Panel | Yes |
+| **Neutral Light** | Plain light, named Server Panel | Yes |
+
+The neutral themes also change the logo, the browser tab's title, and its icon. The
+Settings page still lists the other themes. Guacamole, the terminal, Portainer, and
+Cockpit keep their own colors.
+
+Themes are version dependent, so an update never makes you maintain themes you don't
+use. Each one records the theme version it was built for. If an update changes how
+themes work, the older ones show **Needs update** and stay off, and the dashboard uses
+Neutral meanwhile. Update only the one you want, and browsers that had it saved go
+back to it. Each theme is also its own file, so a browser downloads only the one in
+use. [`10-themes.md`](guidelines/milestones/10-themes.md) explains how to add or
+update a theme.
+
 ## Terminal UI
+
+> **Deprecated.** It is rarely used, so it gets no new features and may be removed.
+> Use the dashboard. It still runs, but newer features such as themes are not in it.
 
 `make tui` opens the dashboard as a terminal UI. It's useful over SSH or at the
 server's own console. Start the stack with `make up` first; the TUI talks to the
@@ -221,8 +247,7 @@ same backend API as the browser.
 | `y` / `n` | Confirm / cancel a dialog |
 | `q` | Quit |
 
-Every browser feature is there, with one exception: the **Remote Desktop**
-tab can't show the desktop picture in a terminal. It shows the Guacamole and
+The **Remote Desktop** tab can't show the desktop picture in a terminal. It shows the Guacamole and
 RDP status, the keyboard settings, a button to apply the keyboard layout, and
 the Guacamole URL to open in a browser. The **Terminal** tab pauses the TUI and
 opens an SSH login to the host; type `exit` to return.
@@ -604,13 +629,14 @@ xrdp/XFCE is useful for headless management, but it usually does not show the ex
 | `make status` | Show container status |
 | `make doctor` | Check boot autostart, terminal SSH, and the remote desktop path |
 | `make logs` | Follow logs |
-| `make tui` | Open the terminal UI |
+| `make tui` | Deprecated: open the terminal UI |
 | `make refresh` | Force-recreate dashboard containers after an update |
 | `make enable-physical-screen` | Share the logged-in GNOME monitor over RDP |
 | `make enable-steam-control` | Let the dashboard start and quit Steam (Actions page) |
 | `make check-remote` | Check only the Guacamole-to-RDP path |
 | `make apply-remote-input` | Reapply the saved remote keyboard layout to Guacamole |
-| `make test` | Run backend and TUI tests in containers |
+| `make test` | Run backend and frontend tests in containers |
+| `make test-tui` | Deprecated: run the terminal UI tests |
 | `make install-sunshine` | Experimental: install and start Sunshine on the host (sudo) |
 | `make stream-up` / `make stream-down` | Experimental: start/stop Moonlight-Web at `/stream/` |
 | `make backup` | Archive config, data, and `.env` into `backups/` |

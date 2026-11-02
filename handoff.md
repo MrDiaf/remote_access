@@ -1,6 +1,6 @@
 # Agent Handoff
 
-Last refreshed: 2026-11-01
+Last refreshed: 2026-11-02
 
 ## Why This File Exists
 
@@ -49,9 +49,8 @@ only when Docker has the `nvidia` runtime; otherwise the GPU card is hidden.
 Added on 2026-10-06: a terminal UI (`tui/`, Python + Textual, `make tui`) with
 every dashboard feature except the remote desktop picture itself. It uses only
 the backend HTTP API (no Docker socket) and runs in the `tui` Compose profile,
-so `make up` never starts it. Its keyboard layout lists duplicate
-`frontend/src/remoteInputOptions.ts`. When a browser page gains a feature,
-add it to the matching TUI tab and to `tui/tests/test_tui.py`.
+so `make up` never starts it. Deprecated on 2026-11-02 (see below): new browser
+features no longer need a matching TUI tab.
 
 Added on 2026-10-09: Steam Remote Play support. A Steam card on the Actions
 page (and `s`/`b` on the TUI Actions tab) starts Steam on the logged-in
@@ -97,6 +96,23 @@ with HTML. Saved in `hub.json` in the data volume. Links use the host name or IP
 from Settings. The user also adds internet sites, tags, and names. See milestone
 09. Verified on a throwaway stack, and the user deployed it with `make up` the
 same day; the user has not yet confirmed it from a phone.
+
+Added on 2026-11-02 (milestone 10; running on the live stack since that day's
+`make up`, but the user has not yet confirmed it on a real desktop and phone): website
+themes in Settings, remembered per browser. RonnyHub stays the default for a fresh
+browser; Neutral and Neutral Light are safe for work and also change the logo, tab
+title, and favicon. This replaces the earlier dark-only rule, which now applies only
+to RonnyHub. Themes are version dependent: `THEME_VERSION` in
+`frontend/src/themes/registry.ts` against each theme's `builtFor`. A new token needs
+no bump and no theme edit. A breaking token change bumps the version, and old themes
+show "Needs update" and are not loaded until someone updates the one they use. Do not
+update unused themes during an unrelated change. Colors in `app.css` must be tokens,
+and the base tokens must never carry a brand color: they are what a work browser falls
+back to.
+
+Also on 2026-11-02 (user decision): the TUI is deprecated because it is rarely used.
+It is frozen and still runs (`make tui`, `make test-tui`), and `make test` skips it.
+It was not removed; the user has not asked for that.
 
 The next unfinished areas are:
 
@@ -257,7 +273,9 @@ Important commands:
   service and keep volumes.
 - `make doctor`: read-only reboot readiness check (`scripts/check-host.sh`),
   then `check-remote`.
-- `make test`: backend unit tests in the backend image (`backend/tests/`).
+- `make test`: backend unit tests in the backend image (`backend/tests/`) and
+  theme tests in the frontend build stage (`frontend/tests/`). `make test-tui`
+  runs the deprecated TUI's tests.
 - `make refresh`: force-recreate the dashboard containers after an update.
 - `make remote-up`: start Guacamole, guacd, and PostgreSQL.
 - `make remote-down`: stop the remote-desktop stack.

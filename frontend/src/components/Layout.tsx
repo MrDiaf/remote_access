@@ -1,9 +1,12 @@
 import type { ReactNode } from 'react';
 
+import type { Theme } from '../themes/registry';
+
 export type PageKey = 'hub' | 'home' | 'network' | 'docker' | 'remote' | 'terminal' | 'services' | 'actions' | 'settings';
 
 type LayoutProps = {
   activePage: PageKey;
+  theme: Theme;
   serverName: string;
   onNavigate: (page: PageKey) => void;
   children: ReactNode;
@@ -23,6 +26,7 @@ const navItems: Array<{ key: PageKey; label: string }> = [
 
 export function Layout({
   activePage,
+  theme,
   serverName,
   onNavigate,
   children
@@ -31,9 +35,9 @@ export function Layout({
     <div className="shell">
       <header className="topbar">
         <div className="topbarRow">
-          <a className="logo" href="#hub" aria-label="RonnyHub, go to Websites">
-            <span>Ronny</span>
-            <span className="logoHub">Hub</span>
+          <a className="logo" href="#hub" aria-label={`${theme.title}, go to Websites`}>
+            <span>{theme.brand[0]}</span>
+            <span className="logoHub">{theme.brand[1]}</span>
           </a>
           <span className="topbarServer">
             {serverName}
