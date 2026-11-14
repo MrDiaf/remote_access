@@ -168,6 +168,13 @@ services:
       - remote
     extra_hosts:
       - "host.docker.internal:host-gateway"
+    # The image's own check runs every 5 minutes, so `make up --wait` sat on
+    # guacd for up to 5 minutes. Same test, checked often.
+    healthcheck:
+      test: ["CMD-SHELL", "nc -z 127.0.0.1 4822 || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
     restart: unless-stopped
 
   guacamole:

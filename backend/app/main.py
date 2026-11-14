@@ -13,10 +13,11 @@ from .config import (
     save_dashboard_settings,
 )
 from .disk_usage import scan as scan_disk_usage
-from .docker_control import control_container, list_containers
+from .docker_control import container_apps, control_container, list_apps, list_containers
 from .guacamole_input import apply_guacamole_input_settings
 from . import hub, network_monitor
 from .models import (
+    AppStatus,
     ActionRunRequest,
     ActionRunResult,
     ActionSummary,
@@ -35,11 +36,13 @@ from .models import (
     ServiceStatus,
     SteamStatus,
     SystemInfo,
+    UsageBreakdown,
 )
 from .remote_status import get_remote_desktop_status
 from .services import list_service_status
 from .steam_control import control_steam, get_steam_status
 from .system_info import get_system_info
+from .usage import SORT_KEYS, get_usage
 
 
 @asynccontextmanager
@@ -71,6 +74,14 @@ def update_settings(update: DashboardSettingsUpdate) -> DashboardSettings:
 def system() -> SystemInfo:
     settings = load_dashboard_settings()
     return get_system_info(settings.server_name)
+
+
+@app.get("/api/system/usage", response_model=UsageBreakdown)
+def system_usage(sort: str = "cpu") -> UsageBreakdown:
+    """Applications using the CPU, RAM, or GPU (sort: cpu, memory, gpu)."""
+    if sort not in SORT_KEYS:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="sort must be cpu, memory, or gpu")
+    return get_usage(sort, container_apps())
 
 
 @app.get("/api/disk-usage", response_model=DiskUsageResult)
@@ -149,6 +160,11 @@ def restart_container(name: str) -> DockerContainerInfo:
 @app.get("/api/services", response_model=list[ServiceStatus])
 def services() -> list[ServiceStatus]:
     return list_service_status(load_services_config())
+
+
+@app.get("/api/apps", response_model=list[AppStatus])
+def apps() -> list[AppStatus]:
+    return list_apps()
 
 
 @app.get("/api/remote/status", response_model=RemoteDesktopStatus)

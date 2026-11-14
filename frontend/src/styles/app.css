@@ -348,6 +348,19 @@ a {
   margin-top: 8px;
 }
 
+.statCardButton {
+  width: 100%;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.statCardButton:hover,
+.statCardButton:focus-visible {
+  border-color: var(--primary);
+}
+
 .panel {
   padding: 18px;
 }
@@ -1035,6 +1048,98 @@ textarea:focus {
   justify-content: flex-end;
   gap: 10px;
   margin-top: 18px;
+}
+
+.usageModal {
+  width: min(600px, 100%);
+  max-height: calc(100vh - 36px);
+  max-height: calc(100dvh - 36px);
+  display: flex;
+  flex-direction: column;
+}
+
+.usageAppList {
+  display: grid;
+  gap: 6px;
+  margin: 14px 0 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.usageAppRow {
+  width: 100%;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 6px 12px;
+  padding: 10px 12px;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  background: var(--surface-muted);
+  border: 1px solid var(--line-soft);
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.usageAppRow:hover,
+.usageAppRow:focus-visible {
+  border-color: var(--primary);
+}
+
+.usageAppRow .usageBar {
+  grid-column: 1 / -1;
+  background: var(--bg);
+}
+
+.usageAppName {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.usageAppName > svg {
+  flex: none;
+  color: var(--primary);
+}
+
+.usageAppName > span,
+.usageAppValue {
+  min-width: 0;
+  display: grid;
+}
+
+.usageAppName strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.usageAppValue {
+  text-align: right;
+}
+
+.usageProcessList {
+  display: grid;
+  gap: 4px;
+  margin: 4px 0 6px;
+  padding: 0 12px 0 38px;
+  list-style: none;
+  font-size: 0.9rem;
+}
+
+.usageProcessList li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.usageProcessList li > span:first-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .terminalFrameWrap {
@@ -1936,4 +2041,33 @@ button.usageRow:hover:not(:disabled) {
   .otherPorts li .button {
     grid-column: 1 / -1;
   }
+}
+
+/* Services page: discovered applications */
+.tableHeading {
+  padding: 18px 18px 0;
+}
+
+.tableHeading p {
+  margin: 4px 0 0;
+}
+
+.appContainer {
+  display: block;
+  color: var(--muted);
+}
+
+.appLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-right: 10px;
+  color: var(--accent);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.tablePanel td .statusBadge + small {
+  display: block;
+  margin-top: 4px;
 }

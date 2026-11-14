@@ -1,12 +1,13 @@
 from __future__ import annotations
 
+import os
 from typing import Any
 
 import docker
 from docker.errors import DockerException, NotFound
 from fastapi import HTTPException, status
 
-from .models import DockerContainerInfo
+from .models import AppContainer, AppPort, AppStatus, DockerContainerInfo
 
 
 def get_client() -> docker.DockerClient:
@@ -88,3 +89,90 @@ def control_container(name: str, action: str, allowed_containers: list[str]) -> 
 
     return _container_info(container, set(allowed_containers))
 
+
+
+COMPOSE_PROJECT = "com.docker.compose.project"
+
+
+def group_apps(containers: list[dict[str, Any]], own_project: str) -> list[AppStatus]:
+    """Group containers into applications: one per Compose project, and one
+    per container started without Compose. Read-only status, so new
+    applications show up without any configuration."""
+    groups: dict[str, list[dict[str, Any]]] = {}
+    for item in containers:
+        project = (item.get("labels") or {}).get(COMPOSE_PROJECT)
+        if project and project == own_project:
+            continue
+        groups.setdefault(project or item["name"], []).append(item)
+
+    apps = []
+    for name, items in groups.items():
+        members = [
+            AppContainer(
+                name=item["name"],
+                service=(item.get("labels") or {}).get("com.docker.compose.service", item["name"]),
+                state=item["state"],
+                health=item.get("health"),
+            )
+            for item in sorted(items, key=lambda entry: entry["name"])
+        ]
+        running = sum(member.state == "running" for member in members)
+        ports: dict[int, AppPort] = {}
+        for item in items:
+            if item["state"] != "running":
+                continue
+            for container_port, bindings in (item.get("ports") or {}).items():
+                if not container_port.endswith("/tcp"):
+                    continue
+                for binding in bindings or []:
+                    host_port = int(binding.get("HostPort") or 0)
+                    if host_port and host_port not in ports:
+                        ports[host_port] = AppPort(port=host_port, host_ip=binding.get("HostIp") or "", container_port=container_port)
+        apps.append(
+            AppStatus(
+                id=name,
+                name=name,
+                status="running" if running == len(members) else "partial" if running else "stopped",
+                running=running,
+                containers=members,
+                ports=sorted(ports.values(), key=lambda port: port.port),
+            )
+        )
+    order = {"running": 0, "partial": 1, "stopped": 2}
+    return sorted(apps, key=lambda app: (order[app.status], app.name.lower()))
+
+
+def container_apps() -> dict[str, tuple[str, str]]:
+    """Map each running container's full id to (app name, container name),
+    where the app is its Compose project. Empty when Docker is unavailable."""
+    try:
+        containers = get_client().containers.list()
+    except (DockerException, HTTPException):
+        return {}
+    result = {}
+    for container in containers:
+        labels = container.attrs.get("Config", {}).get("Labels") or {}
+        result[container.id] = (labels.get(COMPOSE_PROJECT) or container.name, container.name)
+    return result
+
+
+def list_apps() -> list[AppStatus]:
+    client = get_client()
+    try:
+        containers = client.containers.list(all=True)
+    except DockerException as exc:
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail="Unable to list containers") from exc
+    items = []
+    for container in containers:
+        attrs = container.attrs
+        state = attrs.get("State", {})
+        items.append(
+            {
+                "name": container.name,
+                "labels": attrs.get("Config", {}).get("Labels") or {},
+                "state": state.get("Status", container.status),
+                "health": (state.get("Health") or {}).get("Status"),
+                "ports": attrs.get("NetworkSettings", {}).get("Ports") or {},
+            }
+        )
+    return group_apps(items, os.environ.get("COMPOSE_PROJECT_NAME", "server-control-panel"))

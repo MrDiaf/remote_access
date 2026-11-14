@@ -1,8 +1,12 @@
 # Lets the backend read NVIDIA GPU usage with nvidia-smi for the Status page.
 # The Makefile adds this file only when Docker has the NVIDIA runtime
 # (NVIDIA Container Toolkit), because the request fails on hosts without it.
+# pid: host lets nvidia-smi name the processes using the GPU (the Status
+# page GPU popup); in its own PID namespace it cannot see them. The backend
+# already has the Docker socket, so this grants no new control.
 services:
   backend:
+    pid: host
     deploy:
       resources:
         reservations:

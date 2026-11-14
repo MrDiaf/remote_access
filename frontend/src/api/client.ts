@@ -46,6 +46,37 @@ export type GpuStats = {
   memory: { total: number; used: number; percent: number };
 };
 
+export type UsageSort = 'cpu' | 'memory' | 'gpu';
+
+export type UsageProcess = {
+  pid: number;
+  name: string;
+  cpu_percent: number;
+  memory: number;
+  gpu_percent: number;
+  gpu_memory: number;
+};
+
+export type UsageApp = {
+  id: string;
+  name: string;
+  kind: 'container' | 'desktop' | 'session' | 'service' | 'system';
+  cpu_percent: number;
+  memory: number;
+  gpu_percent: number;
+  gpu_memory: number;
+  process_count: number;
+  processes: UsageProcess[];
+};
+
+export type UsageBreakdown = {
+  sort: UsageSort;
+  sampled_seconds: number;
+  gpu_available: boolean;
+  apps: UsageApp[];
+  other: { apps: number; cpu_percent: number; memory: number; gpu_percent: number; gpu_memory: number };
+};
+
 export type SystemInfo = {
   server_name: string;
   online: boolean;
@@ -230,6 +261,15 @@ export type HubSiteDraft = {
   scheme?: string;
 };
 
+export type AppStatus = {
+  id: string;
+  name: string;
+  status: 'running' | 'partial' | 'stopped';
+  running: number;
+  containers: Array<{ name: string; service: string; state: string; health: string | null }>;
+  ports: Array<{ port: number; host_ip: string; container_port: string }>;
+};
+
 export class ApiError extends Error {
   status: number;
 
@@ -281,6 +321,7 @@ export const api = {
       })
     }),
   system: () => request<SystemInfo>('/api/system'),
+  usage: (sort: UsageSort) => request<UsageBreakdown>(`/api/system/usage?sort=${sort}`),
   diskUsage: (path: string, refresh = false) =>
     request<DiskUsageResult>(
       `/api/disk-usage?path=${encodeURIComponent(path)}${refresh ? '&refresh=true' : ''}`
@@ -291,6 +332,7 @@ export const api = {
       method: 'POST'
     }),
   services: () => request<ServiceStatus[]>('/api/services'),
+  apps: () => request<AppStatus[]>('/api/apps'),
   remoteStatus: () => request<RemoteDesktopStatus>('/api/remote/status'),
   applyRemoteInput: () =>
     request<RemoteInputApplyResult>('/api/remote/input/apply', {

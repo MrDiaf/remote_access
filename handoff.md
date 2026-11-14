@@ -44,7 +44,8 @@ to confirm them on the real server):
 
 Added on 2026-09-28: the Status page shows NVIDIA GPU usage and VRAM. The
 Makefile adds `docker-compose.gpu.yml` (GPU `utility` access for the backend)
-only when Docker has the `nvidia` runtime; otherwise the GPU card is hidden.
+only when Docker has the `nvidia` runtime and `nvidia-smi` works on the host;
+otherwise the GPU card is hidden (after a driver update, until a reboot).
 
 Added on 2026-10-06: a terminal UI (`tui/`, Python + Textual, `make tui`) with
 every dashboard feature except the remote desktop picture itself. It uses only
@@ -113,6 +114,22 @@ back to.
 Also on 2026-11-02 (user decision): the TUI is deprecated because it is rarely used.
 It is frozen and still runs (`make tui`, `make test-tui`), and `make test` skips it.
 It was not removed; the user has not asked for that.
+
+Added on 2026-11-06: `GET /api/apps` and an "Applications" table on the
+Services page (and the TUI Services tab). They group every container by its
+Docker Compose project (standalone containers count as their own app), skip
+this project's own containers (`COMPOSE_PROJECT_NAME`), and list published
+TCP ports as links. It is read-only; container control stays allowlisted (user
+decision: status should be automatic, control should not).
+
+Added on 2026-11-06 (milestone 11): clicking the CPU, RAM, or GPU card on
+the Home page opens a popup of the applications using it
+(`GET /api/system/usage`). The backend reads host processes from
+`/host-root/proc` and groups them by cgroup (Compose project, desktop app,
+GNOME session, login-session program, system service). The GPU override now
+also sets `pid: host` for the backend so nvidia-smi can name GPU processes.
+The GPU part is unverified: the host's NVIDIA driver was in a
+"Driver/library version mismatch" state and needs a reboot.
 
 The next unfinished areas are:
 
@@ -303,8 +320,13 @@ Important state:
 - Reboot behavior: every container is `restart: unless-stopped`, so the stack
   returns once Docker starts. The physical-screen path also needs a logged-in
   GNOME session (automatic login). Automatic login may leave the GNOME
-  keyring locked, which can block GNOME Remote Desktop credentials. This is
-  unverified on the real server.
+  keyring locked, which blocks GNOME Remote Desktop credentials. Confirmed on
+  2026-11-06: `grdctl status` showed `Username: (empty)`, the login
+  collection was `Locked`, and GRD logged "Credentials are not set, denying
+  client". `setup-host.sh` and `check-host.sh` now report it as `fail`; the
+  README section "Locked keyring after automatic login" has the unlock steps
+  and the two lasting fixes (empty keyring password, or no automatic login).
+  The user has not chosen one yet.
 - `make up` has not yet been run against the user's live stack with these
   changes. The first run recreates the backend (new host mount) and adds
   `scp-terminal`.

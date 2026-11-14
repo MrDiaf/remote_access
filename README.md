@@ -147,6 +147,40 @@ If `make doctor` warns that Docker is not enabled at boot:
 sudo systemctl enable docker
 ```
 
+### Locked keyring after automatic login
+
+GNOME Remote Desktop keeps its remote desktop username and password in your
+GNOME keyring. Automatic login skips your password, so after a reboot that
+keyring stays **locked**. GNOME then refuses every connection: Guacamole says
+"The remote desktop server is currently unreachable", and the GNOME log says
+"Credentials are not set". `make up` and `make doctor` report it as
+`fail: ... the GNOME keyring that holds it is locked`.
+
+Unlock it once after each reboot, using one of these:
+
+- From the dashboard's **Terminal** page or any SSH login to the server (type
+  your Ubuntu password; nothing is shown):
+
+  ```sh
+  read -rs pw && printf '%s' "$pw" | gnome-keyring-daemon --unlock >/dev/null; unset pw
+  ```
+
+  Check it worked: `grdctl status | grep Username` should say `(hidden)`, not
+  `(empty)`. Then reconnect in Guacamole.
+- At the server's screen: lock it (Super+L) and unlock it with your password,
+  or open **Passwords and Keys**, right-click **Login**, and choose **Unlock**.
+
+To never need this again, there are two lasting fixes, each with a trade-off:
+
+- **Give the login keyring an empty password.** In **Passwords and Keys**,
+  right-click **Login** › **Change Password**, enter your current password,
+  and leave the new one empty. Automatic login then unlocks it. The downside:
+  everything in that keyring (Wi-Fi and browser passwords, the remote desktop
+  login) is stored unencrypted on the disk.
+- **Turn off automatic login.** Logging in at the screen after a reboot then
+  unlocks the keyring as usual, but the remote desktop only works after
+  someone has logged in at the screen.
+
 ## Terminal
 
 Open **Terminal** in the dashboard (or `http://server-ip:8080/#terminal`).
@@ -272,6 +306,18 @@ the path or the up arrow to go back.
 Extra drives are discovered below `/run/media` (removable) and `/mnt`
 (persistent). Change `HOST_MEDIA_PATH` or `HOST_MOUNT_PATH` in `.env` if your
 server mounts them elsewhere.
+
+## Services And Applications
+
+The **Services** page has two tables. The first checks the services listed in
+`config/services.yml` (SSH, Cockpit, the remote desktop ports, and so on).
+The second, **Applications**, needs no configuration: every Docker Compose
+project and every container started without Compose shows up by itself, with
+how many of its containers run and links to its published web ports. This
+dashboard's own containers are left out, since they are in the first table.
+
+Starting and stopping containers stays on the **Docker** page and only works
+for containers on the allowlist in Settings.
 
 ## Network
 

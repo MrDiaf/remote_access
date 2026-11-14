@@ -82,6 +82,14 @@ class FakeApi:
     def services(self):
         return [{"id": "ssh", "name": "SSH", "kind": "tcp", "status": "online", "detail": "host:22", "optional": False}]
 
+    def apps(self):
+        return [
+            {"id": "chefassistant", "name": "chefassistant", "status": "partial", "running": 1,
+             "containers": [{"name": "c-web-1", "service": "web", "state": "running", "health": None},
+                            {"name": "c-db-1", "service": "db", "state": "exited", "health": None}],
+             "ports": [{"port": 3000, "host_ip": "0.0.0.0", "container_port": "80/tcp"}]},
+        ]
+
     def remote_status(self):
         return {
             "protocol": "RDP", "guacamole_url": "/guacamole/", "rdp_host": "host.docker.internal", "rdp_port": 3389,
@@ -240,6 +248,9 @@ class TuiTest(unittest.IsolatedAsyncioTestCase):
             await pilot.press("3")
             await self.settle(pilot)
             self.assertEqual(self.app.query_one("#services-table", DataTable).row_count, 1)
+            apps = self.app.query_one("#apps-table", DataTable)
+            self.assertEqual(apps.row_count, 1)
+            self.assertIn("1/2", str(apps.get_row_at(0)[1]))
 
     async def test_docker_actions_need_choice_and_confirmation(self):
         async with self.app.run_test(size=(140, 50)) as pilot:

@@ -333,9 +333,12 @@ class TerminalTab(Page):
 class ServicesTab(Page):
     def compose(self) -> ComposeResult:
         yield DataTable(id="services-table", cursor_type="row", zebra_stripes=True)
+        yield Label("Applications (found automatically)", classes="section")
+        yield DataTable(id="apps-table", cursor_type="row", zebra_stripes=True)
 
     def on_mount(self) -> None:
-        self.query_one(DataTable).add_columns("Name", "Kind", "Status", "Detail")
+        self.query_one("#services-table", DataTable).add_columns("Name", "Kind", "Status", "Detail")
+        self.query_one("#apps-table", DataTable).add_columns("Application", "Status", "Containers", "Ports")
         super().on_mount()
 
     @work(exclusive=True, group="services")
@@ -343,11 +346,28 @@ class ServicesTab(Page):
         services = await self.call(self.scp.api.services)
         if services is None:
             return
-        table = self.query_one(DataTable)
+        table = self.query_one("#services-table", DataTable)
         table.clear()
         for service in services:
             name = escape(service["name"]) + (" [dim](optional)[/]" if service.get("optional") else "")
             table.add_row(name, escape(service["kind"]), status_text(service["status"]), escape(service.get("detail") or "-"), key=service["id"])
+
+        apps = await self.call(self.scp.api.apps)
+        if apps is None:
+            return
+        table = self.query_one("#apps-table", DataTable)
+        table.clear()
+        for app in apps:
+            state = {"running": "running", "partial": "partial", "stopped": "stopped"}[app["status"]]
+            containers = ", ".join(f"{item['service']}: {item['state']}" for item in app["containers"])
+            ports = " ".join(f":{port['port']}" for port in app["ports"]) or "-"
+            table.add_row(
+                escape(app["name"]),
+                f"{status_text(state)} {app['running']}/{len(app['containers'])}",
+                escape(containers),
+                ports,
+                key=app["id"],
+            )
 
 
 class DriveButton(Button):

@@ -73,6 +73,9 @@ class Api:
     def services(self) -> list[dict]:
         return self._request("GET", "/api/services")
 
+    def apps(self) -> list[dict]:
+        return self._request("GET", "/api/apps")
+
     def remote_status(self) -> dict:
         return self._request("GET", "/api/remote/status")
 

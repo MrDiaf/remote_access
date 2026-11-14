@@ -73,6 +73,15 @@ if command -v systemctl >/dev/null 2>&1; then
     printf "info: gnome-remote-desktop is not enabled for this user; run make enable-physical-screen\n"
   fi
 fi
+if command -v grdctl >/dev/null 2>&1 && grdctl status 2>/dev/null | grep -Eq '^[[:space:]]*Username:[[:space:]]*\(empty\)'; then
+  if busctl --user get-property org.freedesktop.secrets /org/freedesktop/secrets/collection/login \
+    org.freedesktop.Secret.Collection Locked 2>/dev/null | grep -q true; then
+    printf "fail: remote desktop refuses every login: the GNOME keyring that holds it is locked\n"
+    printf "      (automatic login does not unlock it). See README: Locked keyring after automatic login.\n"
+  else
+    printf "warn: GNOME Remote Desktop has no login set; run make enable-physical-screen\n"
+  fi
+fi
 
 section "Steam control (optional)"
 if [ ! -x /usr/games/steam ] && [ ! -x /snap/bin/steam ]; then

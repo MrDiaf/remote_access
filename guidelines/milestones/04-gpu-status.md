@@ -15,7 +15,10 @@ None. Extends `GET /api/system` in `backend/app/system_info.py`.
 - `docker-compose.gpu.yml`: grants the backend the NVIDIA GPU (`utility`
   capability, which injects `nvidia-smi` and NVML)
 - `Makefile`: adds the override only when `docker info` lists the `nvidia`
-  runtime
+  runtime **and** `nvidia-smi -L` succeeds on the host. Since 2026-11-06: a
+  driver package update left the old kernel module loaded ("driver/library
+  version mismatch"), so the GPU request stopped the backend from starting.
+  Now preflight warns and the stack starts without the GPU card until a reboot
 - Frontend: one GPU stat card per GPU, API client type
 - `backend/tests/test_gpu_stats.py`
 

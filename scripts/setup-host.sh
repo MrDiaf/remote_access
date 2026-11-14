@@ -90,8 +90,23 @@ fi
 screen_enabled() {
   grdctl status 2>/dev/null | awk '/^RDP:/ {rdp = 1; next} /^[^\t ]/ {rdp = 0} rdp && $1 == "Status:" {print $2; exit}' | grep -qx enabled
 }
+# GNOME keeps the RDP login in the GNOME keyring. Automatic login does not
+# unlock that keyring, and then the login reads as "(empty)" and every
+# connection is refused ("Credentials are not set").
+screen_login_missing() {
+  grdctl status 2>/dev/null | grep -Eq '^[[:space:]]*Username:[[:space:]]*\(empty\)'
+}
+keyring_locked() {
+  busctl --user get-property org.freedesktop.secrets /org/freedesktop/secrets/collection/login \
+    org.freedesktop.Secret.Collection Locked 2>/dev/null | grep -q true
+}
 if ! command -v grdctl >/dev/null 2>&1; then
   printf "todo: install GNOME Remote Desktop for the physical screen: sudo apt install gnome-remote-desktop\n"
+elif screen_enabled && screen_login_missing && keyring_locked; then
+  printf "fail: remote desktop refuses every login: the GNOME keyring that holds it is locked\n"
+  printf "      (automatic login does not unlock it). See README: Locked keyring after automatic login.\n"
+elif screen_enabled && screen_login_missing; then
+  printf "todo: the physical screen has no remote desktop login; run make enable-physical-screen\n"
 elif screen_enabled; then
   printf "ok: the physical screen is shared over RDP\n"
 elif ask physical-screen "Share this desktop's screen over RDP (asks for a new remote desktop login)"; then

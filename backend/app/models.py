@@ -84,6 +84,44 @@ class GpuStats(BaseModel):
     memory: MemoryStats
 
 
+class UsageProcess(BaseModel):
+    pid: int
+    name: str
+    cpu_percent: float
+    memory: int
+    gpu_percent: float
+    gpu_memory: int
+
+
+class UsageApp(BaseModel):
+    id: str
+    name: str
+    # container (Compose project), desktop, session, service, or system.
+    kind: str
+    cpu_percent: float
+    memory: int
+    gpu_percent: float
+    gpu_memory: int
+    process_count: int
+    processes: list[UsageProcess]
+
+
+class UsageTotals(BaseModel):
+    apps: int
+    cpu_percent: float
+    memory: int
+    gpu_percent: float
+    gpu_memory: int
+
+
+class UsageBreakdown(BaseModel):
+    sort: str
+    sampled_seconds: float
+    gpu_available: bool
+    apps: list[UsageApp]
+    other: UsageTotals
+
+
 class DiskUsageEntry(BaseModel):
     name: str
     path: str
@@ -294,3 +332,26 @@ class HubSiteUpdate(BaseModel):
     url: str | None = None
     tags: list[str] | None = None
     hidden: bool | None = None
+
+
+class AppContainer(BaseModel):
+    name: str
+    service: str
+    state: str
+    health: str | None = None
+
+
+class AppPort(BaseModel):
+    port: int
+    host_ip: str
+    container_port: str
+
+
+class AppStatus(BaseModel):
+    id: str
+    name: str
+    # running (every container), partial (some), or stopped (none).
+    status: str
+    running: int
+    containers: list[AppContainer]
+    ports: list[AppPort]

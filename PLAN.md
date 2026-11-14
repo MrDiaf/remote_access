@@ -121,6 +121,16 @@ Status: implemented; waiting for confirmation on the real server.
 - [x] Desktop and phone width without horizontal overflow or JS errors
 - [ ] After deploying to the live stack, the user switches themes on a real desktop and phone
 
+## Milestone 11 — What is using the CPU, RAM, and GPU (`guidelines/milestones/11-usage-breakdown.md`)
+
+Status: implemented; waiting for confirmation on the real server.
+
+- [x] Grouping, pmon parsing, and percentages covered by `backend/tests/test_usage.py`
+- [x] Live host sample groups containers, Firefox, GNOME, VS Code, and services correctly
+- [x] CPU and RAM popups work at desktop and phone width without overflow or JS errors
+- [ ] After a reboot and `make up`, the GPU popup lists the apps using the GPU
+- [ ] User confirms the popups on the live stack
+
 ## Backlog (no milestone file yet)
 
 These are described in `handoff.md` under "Known Unfinished Work". Write a

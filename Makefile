@@ -1,8 +1,12 @@
 # Every target works on the whole project, including the Guacamole services
 # that live in the "remote" Compose profile.
 # docker-compose.gpu.yml lets the backend report NVIDIA GPU usage. It is added
-# only when Docker has the NVIDIA runtime, since the GPU request fails without it.
-GPU_COMPOSE := $(shell docker info --format '{{json .Runtimes}}' 2>/dev/null | grep -q nvidia && echo "-f docker-compose.yml -f docker-compose.gpu.yml")
+# only when Docker has the NVIDIA runtime and the driver answers, since the GPU
+# request stops the backend from starting otherwise (for example after a
+# driver update, until the next reboot).
+NVIDIA_RUNTIME := $(shell docker info --format '{{json .Runtimes}}' 2>/dev/null | grep -q nvidia && echo yes)
+NVIDIA_WORKS := $(shell nvidia-smi -L >/dev/null 2>&1 && echo yes)
+GPU_COMPOSE := $(if $(and $(NVIDIA_RUNTIME),$(NVIDIA_WORKS)),-f docker-compose.yml -f docker-compose.gpu.yml)
 COMPOSE ?= docker compose $(GPU_COMPOSE) --profile remote
 GUACAMOLE_VERSION ?= 1.6.0
 BACKUP_DIR ?= backups
@@ -74,6 +78,10 @@ preflight: env
 	@docker compose version >/dev/null 2>&1 || { \
 		printf "The Docker Compose plugin is required (docker compose ...).\n" >&2; exit 1; }
 	@[ -f .env ] || { printf ".env is missing. Run: make setup\n" >&2; exit 1; }
+	@if [ -n "$(NVIDIA_RUNTIME)" ] && [ -z "$(NVIDIA_WORKS)" ]; then \
+		printf "warning: the NVIDIA driver does not answer (nvidia-smi fails), so the GPU card is off.\n" >&2; \
+		printf "         After a driver update this is fixed by a reboot.\n" >&2; \
+	fi
 	@if grep -q '^POSTGRES_PASSWORD=replace-with' .env; then \
 		printf "warning: POSTGRES_PASSWORD in .env is still the example value.\n" >&2; \
 	fi

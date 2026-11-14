@@ -13,7 +13,8 @@ import {
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
-import { ApiError, api, type DiskStats, type DiskUsageResult, type SystemInfo } from '../api/client';
+import { ApiError, api, type DiskStats, type DiskUsageResult, type SystemInfo, type UsageSort } from '../api/client';
+import { UsagePopup } from '../components/UsagePopup';
 
 function formatBytes(value: number) {
   const units = ['B', 'KB', 'MB', 'GB', 'TB'];
@@ -39,15 +40,17 @@ function StatCard({
   icon: Icon,
   label,
   value,
-  detail
+  detail,
+  onClick
 }: {
   icon: typeof Cpu;
   label: string;
   value: string;
   detail?: string;
+  onClick?: () => void;
 }) {
-  return (
-    <section className="statCard">
+  const content = (
+    <>
       <div className="statIcon">
         <Icon size={22} aria-hidden="true" />
       </div>
@@ -56,8 +59,16 @@ function StatCard({
         <strong>{value}</strong>
         {detail ? <small>{detail}</small> : null}
       </div>
-    </section>
+    </>
   );
+  if (onClick) {
+    return (
+      <button className="statCard statCardButton" type="button" onClick={onClick} title={`What is using the ${label}`}>
+        {content}
+      </button>
+    );
+  }
+  return <section className="statCard">{content}</section>;
 }
 
 function formatAge(timestamp: number) {
@@ -206,6 +217,7 @@ export function HomePage() {
   const [system, setSystem] = useState<SystemInfo | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [usage, setUsage] = useState<UsageSort | null>(null);
 
   async function load() {
     setBusy(true);
@@ -242,12 +254,18 @@ export function HomePage() {
 
       <div className="statsGrid">
         <StatCard icon={Server} label="Status" value={system?.online ? 'Online' : 'Unknown'} />
-        <StatCard icon={Cpu} label="CPU" value={system ? `${system.cpu_percent.toFixed(0)}%` : '-'} />
+        <StatCard
+          icon={Cpu}
+          label="CPU"
+          value={system ? `${system.cpu_percent.toFixed(0)}%` : '-'}
+          onClick={() => setUsage('cpu')}
+        />
         <StatCard
           icon={Database}
           label="RAM"
           value={system ? `${system.memory.percent.toFixed(0)}%` : '-'}
           detail={system ? `${formatBytes(system.memory.used)} / ${formatBytes(system.memory.total)}` : undefined}
+          onClick={() => setUsage('memory')}
         />
         {system?.gpus?.map((gpu, index) => (
           <StatCard
@@ -256,6 +274,7 @@ export function HomePage() {
             label={system.gpus!.length > 1 ? `GPU ${index + 1}` : 'GPU'}
             value={`${gpu.percent.toFixed(0)}%`}
             detail={`VRAM ${formatBytes(gpu.memory.used)} / ${formatBytes(gpu.memory.total)}`}
+            onClick={() => setUsage('gpu')}
           />
         ))}
         {disks.length ? (
@@ -284,6 +303,10 @@ export function HomePage() {
           detail={system ? `${formatBytes(system.network.bytes_sent)} sent` : undefined}
         />
       </div>
+
+      {usage ? (
+        <UsagePopup sort={usage} totalMemory={system?.memory.total ?? 0} onClose={() => setUsage(null)} />
+      ) : null}
 
       <DiskUsagePanel disks={disks} />
 
