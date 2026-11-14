@@ -1,14 +1,45 @@
-import { ExternalLink, RefreshCw } from 'lucide-react';
+import { ExternalLink, Play, RefreshCw, RotateCw, ShieldCheck, Square } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
 import { ApiError, api, type AppStatus, type ServiceStatus } from '../api/client';
+import { ConfirmModal } from '../components/ConfirmModal';
 import { StatusBadge } from '../components/StatusBadge';
+
+type AppAction = 'start' | 'stop' | 'restart' | 'allow';
+
+const CONFIRM: Record<Exclude<AppAction, 'start'>, (app: AppStatus) => string> = {
+  stop: (app) => `Stop every container of ${app.name}? Its website goes offline until you start it again.`,
+  restart: (app) => `Restart every container of ${app.name}?`,
+  allow: (app) =>
+    `Let the dashboard start and stop ${app.name}? Its ${app.containers.length} container(s) go on the allowlist in Settings, where you can remove them again.`
+};
 
 export function ServicesPage() {
   const [services, setServices] = useState<ServiceStatus[]>([]);
   const [apps, setApps] = useState<AppStatus[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [pending, setPending] = useState<{ app: AppStatus; action: AppAction } | null>(null);
+  const [working, setWorking] = useState<string | null>(null);
+
+  async function runAppAction(app: AppStatus, action: AppAction) {
+    setWorking(app.name);
+    setError(null);
+    try {
+      const updated = await api.appAction(app.name, action);
+      setApps((current) => current.map((item) => (item.name === updated.name ? updated : item)));
+      setPending(null);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : `Unable to ${action} ${app.name}`);
+    } finally {
+      setWorking(null);
+    }
+  }
+
+  function ask(app: AppStatus, action: AppAction) {
+    if (action === 'start') void runAppAction(app, action);
+    else setPending({ app, action });
+  }
 
   async function load() {
     setBusy(true);
@@ -85,6 +116,7 @@ export function ServicesPage() {
               <th>Status</th>
               <th>Containers</th>
               <th>Open</th>
+              <th>Control</th>
             </tr>
           </thead>
           <tbody>
@@ -123,11 +155,53 @@ export function ServicesPage() {
                       </a>
                     ))}
                 </td>
+                <td>
+                  <div className="rowActions">
+                    {!app.can_manage ? (
+                      <button className="button secondary" type="button" disabled={working !== null} onClick={() => ask(app, 'allow')}>
+                        <ShieldCheck size={16} aria-hidden="true" />
+                        Allow control
+                      </button>
+                    ) : (
+                      <>
+                        {app.status !== 'running' ? (
+                          <button className="button primary" type="button" disabled={working !== null} onClick={() => ask(app, 'start')}>
+                            <Play size={16} aria-hidden="true" />
+                            {working === app.name ? 'Starting…' : 'Start'}
+                          </button>
+                        ) : null}
+                        {app.status !== 'stopped' ? (
+                          <>
+                            <button className="button secondary" type="button" disabled={working !== null} onClick={() => ask(app, 'restart')}>
+                              <RotateCw size={16} aria-hidden="true" />
+                              Restart
+                            </button>
+                            <button className="button danger" type="button" disabled={working !== null} onClick={() => ask(app, 'stop')}>
+                              <Square size={16} aria-hidden="true" />
+                              Stop
+                            </button>
+                          </>
+                        ) : null}
+                      </>
+                    )}
+                  </div>
+                </td>
               </tr>
             ))}
           </tbody>
         </table>
       </section>
+
+      {pending ? (
+        <ConfirmModal
+          title={`${pending.action === 'allow' ? 'Allow control of' : pending.action[0].toUpperCase() + pending.action.slice(1)} ${pending.app.name}`}
+          message={CONFIRM[pending.action as Exclude<AppAction, 'start'>](pending.app)}
+          confirmLabel={pending.action === 'allow' ? 'Allow' : pending.action[0].toUpperCase() + pending.action.slice(1)}
+          busy={working !== null}
+          onCancel={() => setPending(null)}
+          onConfirm={() => void runAppAction(pending.app, pending.action)}
+        />
+      ) : null}
     </div>
   );
 }

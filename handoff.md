@@ -119,8 +119,11 @@ Added on 2026-11-06: `GET /api/apps` and an "Applications" table on the
 Services page (and the TUI Services tab). They group every container by its
 Docker Compose project (standalone containers count as their own app), skip
 this project's own containers (`COMPOSE_PROJECT_NAME`), and list published
-TCP ports as links. It is read-only; container control stays allowlisted (user
-decision: status should be automatic, control should not).
+TCP ports as links. Since 2026-11-14 each app can be started, stopped, or
+restarted (`POST /api/apps/{name}/start|stop|restart`), only when all its
+containers are on `allowed_containers`; `POST /api/apps/{name}/allow` adds them
+(the "Allow control" button, confirmed in the UI). The TUI is deprecated
+(user, 2026-11-14): new features go to the browser only.
 
 Added on 2026-11-06 (milestone 11): clicking the CPU, RAM, or GPU card on
 the Home page opens a popup of the applications using it

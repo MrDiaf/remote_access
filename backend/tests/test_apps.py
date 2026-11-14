@@ -1,5 +1,9 @@
 import unittest
+from unittest import mock
 
+from fastapi import HTTPException
+
+from app import docker_control
 from app.docker_control import group_apps
 
 
@@ -44,6 +48,38 @@ class GroupAppsTest(unittest.TestCase):
             "server-control-panel",
         )
         self.assertEqual(apps[0].ports, [])
+
+
+    def test_can_manage_only_when_every_container_is_allowed(self):
+        items = [container("a-web-1", "a", "web"), container("a-db-1", "a", "db")]
+        self.assertFalse(group_apps(items, "scp", {"a-web-1"})[0].can_manage)
+        self.assertTrue(group_apps(items, "scp", {"a-web-1", "a-db-1"})[0].can_manage)
+
+
+class ControlAppTest(unittest.TestCase):
+    def setUp(self):
+        items = [container("a-web-1", "a", "web"), container("a-db-1", "a", "db")]
+        patcher = mock.patch.object(docker_control, "list_apps", side_effect=lambda allowed=None: group_apps(items, "scp", set(allowed or [])))
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def test_refuses_apps_that_are_not_allowlisted(self):
+        with mock.patch.object(docker_control, "control_container") as control:
+            with self.assertRaises(HTTPException) as caught:
+                docker_control.control_app("a", "stop", ["a-web-1"])
+        self.assertEqual(caught.exception.status_code, 403)
+        control.assert_not_called()
+
+    def test_stops_every_container_of_an_allowed_app(self):
+        with mock.patch.object(docker_control, "control_container") as control:
+            docker_control.control_app("a", "stop", ["a-web-1", "a-db-1"])
+        self.assertEqual(sorted(call.args[0] for call in control.call_args_list), ["a-db-1", "a-web-1"])
+
+    def test_rejects_unknown_actions_and_apps(self):
+        for name, action, code in (("a", "remove", 400), ("missing", "stop", 404)):
+            with self.subTest(action=action), self.assertRaises(HTTPException) as caught:
+                docker_control.control_app(name, action, ["a-web-1", "a-db-1"])
+            self.assertEqual(caught.exception.status_code, code)
 
 
 if __name__ == "__main__":

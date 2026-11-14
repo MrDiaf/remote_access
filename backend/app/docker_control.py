@@ -94,7 +94,7 @@ def control_container(name: str, action: str, allowed_containers: list[str]) -> 
 COMPOSE_PROJECT = "com.docker.compose.project"
 
 
-def group_apps(containers: list[dict[str, Any]], own_project: str) -> list[AppStatus]:
+def group_apps(containers: list[dict[str, Any]], own_project: str, allowed: frozenset[str] | set[str] = frozenset()) -> list[AppStatus]:
     """Group containers into applications: one per Compose project, and one
     per container started without Compose. Read-only status, so new
     applications show up without any configuration."""
@@ -136,6 +136,7 @@ def group_apps(containers: list[dict[str, Any]], own_project: str) -> list[AppSt
                 running=running,
                 containers=members,
                 ports=sorted(ports.values(), key=lambda port: port.port),
+                can_manage=all(member.name in allowed for member in members),
             )
         )
     order = {"running": 0, "partial": 1, "stopped": 2}
@@ -156,7 +157,7 @@ def container_apps() -> dict[str, tuple[str, str]]:
     return result
 
 
-def list_apps() -> list[AppStatus]:
+def list_apps(allowed_containers: list[str] | None = None) -> list[AppStatus]:
     client = get_client()
     try:
         containers = client.containers.list(all=True)
@@ -175,4 +176,23 @@ def list_apps() -> list[AppStatus]:
                 "ports": attrs.get("NetworkSettings", {}).get("Ports") or {},
             }
         )
-    return group_apps(items, os.environ.get("COMPOSE_PROJECT_NAME", "server-control-panel"))
+    return group_apps(items, os.environ.get("COMPOSE_PROJECT_NAME", "server-control-panel"), set(allowed_containers or []))
+
+
+def find_app(name: str, allowed_containers: list[str]) -> AppStatus:
+    for app in list_apps(allowed_containers):
+        if app.name == name:
+            return app
+    raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Application not found")
+
+
+def control_app(name: str, action: str, allowed_containers: list[str]) -> AppStatus:
+    """Start, stop, or restart every container of an allowlisted application."""
+    if action not in ("start", "stop", "restart"):
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Unsupported action")
+    app = find_app(name, allowed_containers)
+    if not app.can_manage:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Application is not allowlisted")
+    for container in app.containers:
+        control_container(container.name, action, allowed_containers)
+    return find_app(name, allowed_containers)

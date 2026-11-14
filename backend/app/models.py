@@ -355,3 +355,5 @@ class AppStatus(BaseModel):
     running: int
     containers: list[AppContainer]
     ports: list[AppPort]
+    # Every container is on the allowlist, so the app can be started/stopped.
+    can_manage: bool = False

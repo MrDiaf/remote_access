@@ -268,6 +268,7 @@ export type AppStatus = {
   running: number;
   containers: Array<{ name: string; service: string; state: string; health: string | null }>;
   ports: Array<{ port: number; host_ip: string; container_port: string }>;
+  can_manage: boolean;
 };
 
 export class ApiError extends Error {
@@ -333,6 +334,8 @@ export const api = {
     }),
   services: () => request<ServiceStatus[]>('/api/services'),
   apps: () => request<AppStatus[]>('/api/apps'),
+  appAction: (name: string, action: 'start' | 'stop' | 'restart' | 'allow') =>
+    request<AppStatus>(`/api/apps/${encodeURIComponent(name)}/${action}`, { method: 'POST' }),
   remoteStatus: () => request<RemoteDesktopStatus>('/api/remote/status'),
   applyRemoteInput: () =>
     request<RemoteInputApplyResult>('/api/remote/input/apply', {

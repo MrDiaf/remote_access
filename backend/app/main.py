@@ -13,7 +13,7 @@ from .config import (
     save_dashboard_settings,
 )
 from .disk_usage import scan as scan_disk_usage
-from .docker_control import container_apps, control_container, list_apps, list_containers
+from .docker_control import container_apps, control_app, control_container, find_app, list_apps, list_containers
 from .guacamole_input import apply_guacamole_input_settings
 from . import hub, network_monitor
 from .models import (
@@ -164,7 +164,22 @@ def services() -> list[ServiceStatus]:
 
 @app.get("/api/apps", response_model=list[AppStatus])
 def apps() -> list[AppStatus]:
-    return list_apps()
+    return list_apps(load_dashboard_settings().allowed_containers)
+
+
+@app.post("/api/apps/{name}/allow", response_model=AppStatus)
+def allow_app(name: str) -> AppStatus:
+    """Add an application's containers to the allowlist (the same list as Settings)."""
+    settings = load_dashboard_settings()
+    app_status = find_app(name, settings.allowed_containers)
+    allowed = list(dict.fromkeys(settings.allowed_containers + [container.name for container in app_status.containers]))
+    save_dashboard_settings(DashboardSettingsUpdate(allowed_containers=allowed))
+    return find_app(name, allowed)
+
+
+@app.post("/api/apps/{name}/{action}", response_model=AppStatus)
+def app_action(name: str, action: str) -> AppStatus:
+    return control_app(name, action, load_dashboard_settings().allowed_containers)
 
 
 @app.get("/api/remote/status", response_model=RemoteDesktopStatus)
