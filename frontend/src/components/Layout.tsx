@@ -1,4 +1,6 @@
-import type { ReactNode } from 'react';
+import { type ReactNode, useEffect, useState } from 'react';
+
+import { api } from '../api/client';
 
 import type { Theme } from '../themes/registry';
 
@@ -31,6 +33,13 @@ export function Layout({
   onNavigate,
   children
 }: LayoutProps) {
+  const [version, setVersion] = useState<string | null>(null);
+
+  useEffect(() => {
+    // Only a label; a failed request just leaves it out.
+    api.health().then((health) => setVersion(health.version)).catch(() => undefined);
+  }, []);
+
   return (
     <div className="shell">
       <header className="topbar">
@@ -42,6 +51,7 @@ export function Layout({
           <span className="topbarServer">
             {serverName}
             <span className="topbarAccess"> · LAN/Tailscale access</span>
+            {version ? <span className="topbarAccess"> · v{version}</span> : null}
           </span>
         </div>
 

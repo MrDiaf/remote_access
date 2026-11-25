@@ -60,6 +60,7 @@ class HealthResponse(BaseModel):
     ok: bool
     service: str
     auth: str
+    version: str = "dev"
 
 
 class MemoryStats(BaseModel):
@@ -161,6 +162,8 @@ class SystemInfo(BaseModel):
     disk: DiskStats
     disks: list[DiskStats]
     gpus: list[GpuStats] = []
+    # Why there is no GPU card although the server has an NVIDIA driver.
+    gpu_notice: str | None = None
     uptime_seconds: int
     load_average: list[float]
     network: NetworkStats
@@ -357,3 +360,6 @@ class AppStatus(BaseModel):
     ports: list[AppPort]
     # Every container is on the allowlist, so the app can be started/stopped.
     can_manage: bool = False
+    # Containers an action could not handle, e.g. a stale one whose Docker
+    # network was deleted. The rest of the app was still started/stopped.
+    problems: list[str] = []

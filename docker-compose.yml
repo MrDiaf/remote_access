@@ -33,6 +33,7 @@ services:
       - .env
     environment:
       CONFIG_DIR: /config
+      APP_VERSION: ${APP_VERSION:-dev}
       DATA_DIR: /data
       HOST_MEDIA_ROOTS: /host-media:/host-mnt
       HOST_MEDIA_HOST_ROOTS: ${HOST_MEDIA_PATH:-/run/media}:${HOST_MOUNT_PATH:-/mnt}

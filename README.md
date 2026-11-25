@@ -319,7 +319,10 @@ dashboard's own containers are left out, since they are in the first table.
 Each application can also be started, stopped, or restarted as a whole (all
 its containers at once). The first time, press **Allow control**: that puts
 its containers on the allowlist in Settings, where you can remove them again.
-Stopping and restarting ask for confirmation. An app removed with
+The same control is the power button on each tile of the **Websites** page: it
+starts or stops the Docker app behind that website. Websites not served by a
+Docker container (a program running directly on the server) have no power
+button. Stopping and restarting ask for confirmation. An app removed with
 `docker compose down` has no containers left to start; bring it back with
 `docker compose up` in its own folder.
 

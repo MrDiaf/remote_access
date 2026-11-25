@@ -267,6 +267,9 @@ export function HomePage() {
           detail={system ? `${formatBytes(system.memory.used)} / ${formatBytes(system.memory.total)}` : undefined}
           onClick={() => setUsage('memory')}
         />
+        {system && !system.gpus?.length && system.gpu_notice ? (
+          <StatCard icon={Gpu} label="GPU" value="Unavailable" detail={system.gpu_notice} />
+        ) : null}
         {system?.gpus?.map((gpu, index) => (
           <StatCard
             key={`${gpu.name}-${index}`}

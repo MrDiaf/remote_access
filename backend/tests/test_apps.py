@@ -75,6 +75,23 @@ class ControlAppTest(unittest.TestCase):
             docker_control.control_app("a", "stop", ["a-web-1", "a-db-1"])
         self.assertEqual(sorted(call.args[0] for call in control.call_args_list), ["a-db-1", "a-web-1"])
 
+    def test_one_broken_container_does_not_stop_the_rest(self):
+        def control(name, action, allowed):
+            if name == "a-db-1":
+                raise HTTPException(status_code=500, detail='Docker action failed: 404 Client Error for http+docker://x/start: Not Found ("network abc not found")')
+
+        with mock.patch.object(docker_control, "control_container", side_effect=control) as patched:
+            result = docker_control.control_app("a", "start", ["a-web-1", "a-db-1"])
+        self.assertEqual(patched.call_count, 2)
+        self.assertEqual(result.problems, ["a-db-1: network abc not found"])
+
+    def test_fails_when_nothing_could_be_done(self):
+        error = HTTPException(status_code=500, detail="Docker action failed: boom")
+        with mock.patch.object(docker_control, "control_container", side_effect=error):
+            with self.assertRaises(HTTPException) as caught:
+                docker_control.control_app("a", "start", ["a-web-1", "a-db-1"])
+        self.assertIn("Could not start a", caught.exception.detail)
+
     def test_rejects_unknown_actions_and_apps(self):
         for name, action, code in (("a", "remove", 400), ("missing", "stop", 404)):
             with self.subTest(action=action), self.assertRaises(HTTPException) as caught:

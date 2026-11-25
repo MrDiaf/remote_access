@@ -85,6 +85,7 @@ export type SystemInfo = {
   disk: DiskStats;
   disks: DiskStats[];
   gpus?: GpuStats[];
+  gpu_notice?: string | null;
   uptime_seconds: number;
   load_average: number[];
   network: {
@@ -269,6 +270,7 @@ export type AppStatus = {
   containers: Array<{ name: string; service: string; state: string; health: string | null }>;
   ports: Array<{ port: number; host_ip: string; container_port: string }>;
   can_manage: boolean;
+  problems?: string[];
 };
 
 export class ApiError extends Error {
@@ -309,6 +311,7 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
 }
 
 export const api = {
+  health: () => request<{ ok: boolean; version: string }>('/api/health'),
   settings: () => request<DashboardSettings>('/api/settings'),
   updateSettings: (settings: DashboardSettings) =>
     request<DashboardSettings>('/api/settings', {

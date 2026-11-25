@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import os
+
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, HTTPException, status
@@ -52,12 +54,14 @@ async def lifespan(_: FastAPI):
     yield
 
 
-app = FastAPI(title="RonnyHub API", version="0.1.0", lifespan=lifespan)
+APP_VERSION = os.environ.get("APP_VERSION") or "dev"
+
+app = FastAPI(title="RonnyHub API", version=APP_VERSION, lifespan=lifespan)
 
 
 @app.get("/api/health", response_model=HealthResponse)
 def health() -> HealthResponse:
-    return HealthResponse(ok=True, service="server-control-panel", auth="none-lan-vpn")
+    return HealthResponse(ok=True, service="server-control-panel", auth="none-lan-vpn", version=APP_VERSION)
 
 
 @app.get("/api/settings", response_model=DashboardSettings)

@@ -29,6 +29,9 @@ export function ServicesPage() {
       const updated = await api.appAction(app.name, action);
       setApps((current) => current.map((item) => (item.name === updated.name ? updated : item)));
       setPending(null);
+      if (updated.problems?.length) {
+        setError(`${app.name}: some containers could not ${action}. ${updated.problems.join('; ')}`);
+      }
     } catch (err) {
       setError(err instanceof ApiError ? err.message : `Unable to ${action} ${app.name}`);
     } finally {

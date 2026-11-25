@@ -9,6 +9,8 @@ NVIDIA_WORKS := $(shell nvidia-smi -L >/dev/null 2>&1 && echo yes)
 GPU_COMPOSE := $(if $(and $(NVIDIA_RUNTIME),$(NVIDIA_WORKS)),-f docker-compose.yml -f docker-compose.gpu.yml)
 COMPOSE ?= docker compose $(GPU_COMPOSE) --profile remote
 GUACAMOLE_VERSION ?= 1.6.0
+# Shown in the dashboard header and /api/health; see CHANGELOG.md.
+export APP_VERSION := $(shell cat VERSION 2>/dev/null)
 BACKUP_DIR ?= backups
 BACKUP_FILE ?= $(BACKUP_DIR)/server-control-panel-$$(date +%Y%m%d-%H%M%S).tar.gz
 

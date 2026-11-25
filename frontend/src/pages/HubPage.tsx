@@ -1,7 +1,7 @@
-import { Check, Copy, EyeOff, Globe, Pencil, Plus, RefreshCw, Search, Server, Trash2, Undo2, X } from 'lucide-react';
+import { Check, Copy, EyeOff, Globe, Pencil, Plus, Power, RefreshCw, Search, Server, Trash2, Undo2, X } from 'lucide-react';
 import { type CSSProperties, type FormEvent, useEffect, useMemo, useState } from 'react';
 
-import { ApiError, api, type HubOtherPort, type HubSite, type HubSiteDraft, type HubState } from '../api/client';
+import { ApiError, api, type AppStatus, type HubOtherPort, type HubSite, type HubSiteDraft, type HubState } from '../api/client';
 import { ConfirmModal } from '../components/ConfirmModal';
 
 type Scope = 'all' | 'server' | 'internet';
@@ -105,13 +105,20 @@ function SiteCard({
   activeTags,
   onToggleTag,
   onEdit,
-  onVisit
+  onVisit,
+  app,
+  powerBusy,
+  onPower
 }: {
   site: HubSite;
   activeTags: string[];
   onToggleTag: (tag: string) => void;
   onEdit: () => void;
   onVisit: () => void;
+  // The Docker app (Compose project) serving this website, when there is one.
+  app: AppStatus | null;
+  powerBusy: boolean;
+  onPower: () => void;
 }) {
   const [copied, setCopied] = useState(false);
 
@@ -129,14 +136,25 @@ function SiteCard({
     onAuxClick: onVisit
   };
 
+  // A stopped app is shown at once; the website scan only notices it later.
+  const stopped = app?.status === 'stopped';
+  const online = site.online && !stopped;
+  const powerLabel = !app
+    ? ''
+    : !app.can_manage
+      ? `Allow start/stop for ${app.name}`
+      : stopped
+        ? `Start ${app.name}`
+        : `Stop ${app.name}`;
+
   return (
-    <article className={site.online ? 'siteCard' : 'siteCard offline'}>
+    <article className={online ? 'siteCard' : 'siteCard offline'}>
       <a className="siteThumb" {...link} tabIndex={-1} aria-hidden="true" style={{ '--thumb-hue': thumbHue(site.name) } as CSSProperties}>
         <Favicon url={site.url} />
         <span className="siteInitials">{initials(site.name)}</span>
-        {!site.online || site.hidden ? (
-          <span className="siteState" title={site.hidden ? undefined : 'Not answering at the last scan'}>
-            {site.hidden ? 'Hidden' : 'Offline'}
+        {!online || site.hidden ? (
+          <span className="siteState" title={site.hidden || stopped ? undefined : 'Not answering at the last scan'}>
+            {site.hidden ? 'Hidden' : stopped ? 'Stopped' : 'Offline'}
           </span>
         ) : null}
         <span className="siteBadge">
@@ -176,6 +194,18 @@ function SiteCard({
         ) : null}
       </div>
       <div className="siteActions">
+        {app ? (
+          <button
+            className={`iconButton power ${app.can_manage ? (stopped ? 'off' : 'on') : ''}`}
+            type="button"
+            onClick={onPower}
+            disabled={powerBusy}
+            aria-label={powerLabel}
+            title={powerLabel}
+          >
+            <Power size={16} aria-hidden="true" />
+          </button>
+        ) : null}
         <button className="iconButton" type="button" onClick={() => void copy()} aria-label={`Copy address of ${site.name}`} title="Copy address">
           {copied ? <Check size={16} aria-hidden="true" /> : <Copy size={16} aria-hidden="true" />}
         </button>
@@ -472,6 +502,47 @@ export function HubPage() {
   const [activeTags, setActiveTags] = useState<string[]>([]);
   const [showHidden, setShowHidden] = useState(false);
   const [editor, setEditor] = useState<{ site: HubSite | null; port: number | null } | null>(null);
+  const [apps, setApps] = useState<AppStatus[]>([]);
+  const [power, setPower] = useState<{ app: AppStatus; action: 'start' | 'stop' | 'allow' } | null>(null);
+  const [powerBusy, setPowerBusy] = useState<string | null>(null);
+
+  async function loadApps() {
+    // Without Docker access the power buttons are simply left out.
+    setApps(await api.apps().catch(() => []));
+  }
+
+  useEffect(() => {
+    void loadApps();
+  }, []);
+
+  function appFor(site: HubSite) {
+    return site.container ? apps.find((app) => app.containers.some((container) => container.name === site.container)) ?? null : null;
+  }
+
+  function pressPower(app: AppStatus) {
+    const action = !app.can_manage ? 'allow' : app.status === 'stopped' ? 'start' : 'stop';
+    if (action === 'start') void runPower(app, action);
+    else setPower({ app, action });
+  }
+
+  async function runPower(app: AppStatus, action: 'start' | 'stop' | 'allow') {
+    setPowerBusy(app.name);
+    setError(null);
+    try {
+      const updated = await api.appAction(app.name, action);
+      setApps((current) => current.map((item) => (item.name === updated.name ? updated : item)));
+      setPower(null);
+      if (updated.problems?.length) {
+        setError(`${app.name}: some containers could not ${action}. ${updated.problems.join('; ')}`);
+      }
+      // Give a started website a moment to boot, then let the scan mark it online.
+      if (action === 'start') window.setTimeout(() => void scanNow(), 5000);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : `Unable to ${action} ${app.name}`);
+    } finally {
+      setPowerBusy(null);
+    }
+  }
 
   async function load() {
     try {
@@ -654,6 +725,12 @@ export function HubPage() {
               onToggleTag={toggleTag}
               onEdit={() => setEditor({ site, port: null })}
               onVisit={() => visit(site)}
+              app={appFor(site)}
+              powerBusy={powerBusy !== null}
+              onPower={() => {
+                const app = appFor(site);
+                if (app) pressPower(app);
+              }}
             />
           ))}
         </div>
@@ -676,6 +753,21 @@ export function HubPage() {
       ) : null}
 
       {hub ? <OtherPorts ports={hub.other_ports} onAdd={(port) => setEditor({ site: null, port })} /> : null}
+
+      {power ? (
+        <ConfirmModal
+          title={power.action === 'stop' ? `Stop ${power.app.name}` : `Allow start/stop for ${power.app.name}`}
+          message={
+            power.action === 'stop'
+              ? `Every container of ${power.app.name} stops, so its website goes offline until you start it again.`
+              : `Its ${power.app.containers.length} container(s) go on the allowlist in Settings (removable there). After that this button starts and stops the website.`
+          }
+          confirmLabel={power.action === 'stop' ? 'Stop' : 'Allow'}
+          busy={powerBusy !== null}
+          onCancel={() => setPower(null)}
+          onConfirm={() => void runPower(power.app, power.action)}
+        />
+      ) : null}
 
       {editor ? (
         <SiteEditor

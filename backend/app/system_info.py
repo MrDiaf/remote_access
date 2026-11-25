@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import os
+import re
 import shutil
 import socket
 import subprocess
@@ -105,6 +106,39 @@ def _parse_nvidia_smi(output: str) -> list[GpuStats]:
     return gpus
 
 
+HOST_ROOT = Path(os.environ.get("HOST_ROOT", "/host-root"))
+MODULE_VERSION = re.compile(r"Kernel Module.*?\s(\d+\.\d+(?:\.\d+)?)\s")
+
+
+def gpu_notice_for(module_text: str | None, library_names: list[str], have_gpus: bool) -> str | None:
+    """Explain a missing GPU card. module_text is the host's
+    /proc/driver/nvidia/version (None without NVIDIA); library_names are the
+    host's libnvidia-ml.so.<version> files."""
+    if have_gpus or module_text is None:
+        return None
+    match = MODULE_VERSION.search(module_text)
+    loaded = match.group(1) if match else None
+    installed = sorted(
+        (name.removeprefix("libnvidia-ml.so.") for name in library_names if re.fullmatch(r"libnvidia-ml\.so\.\d+\.\d+(\.\d+)?", name)),
+        key=lambda version: [int(part) for part in version.split(".")],
+    )
+    if loaded and installed and installed[-1] != loaded:
+        return (
+            f"The NVIDIA driver was updated to {installed[-1]}, but {loaded} is still loaded, so nothing can use the GPU. "
+            "Reboot the server, then run make up."
+        )
+    return "The dashboard has no access to the GPU. Run make up on the server (after a reboot Docker starts it without GPU access)."
+
+
+def gpu_notice(gpus: list[GpuStats]) -> str | None:
+    try:
+        module_text: str | None = (HOST_ROOT / "proc/driver/nvidia/version").read_text()
+    except OSError:
+        module_text = None
+    libraries = [path.name for path in (HOST_ROOT / "usr/lib/x86_64-linux-gnu").glob("libnvidia-ml.so.*")]
+    return gpu_notice_for(module_text, libraries, bool(gpus))
+
+
 def _gpu_stats() -> list[GpuStats]:
     """NVIDIA GPUs only. nvidia-smi exists in the container only when Compose
     grants the GPU (docker-compose.gpu.yml, added by the Makefile when Docker
@@ -147,6 +181,7 @@ def get_system_info(server_name: str) -> SystemInfo:
     except OSError:
         load_average = []
 
+    gpus = _gpu_stats()
     return SystemInfo(
         server_name=server_name,
         online=True,
@@ -154,7 +189,8 @@ def get_system_info(server_name: str) -> SystemInfo:
         memory=MemoryStats(total=memory.total, used=memory.used, percent=memory.percent),
         disk=main_disk,
         disks=disks,
-        gpus=_gpu_stats(),
+        gpus=gpus,
+        gpu_notice=gpu_notice(gpus),
         uptime_seconds=int(time.time() - psutil.boot_time()),
         load_average=load_average,
         network=NetworkStats(

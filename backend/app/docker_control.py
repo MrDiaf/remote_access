@@ -193,6 +193,22 @@ def control_app(name: str, action: str, allowed_containers: list[str]) -> AppSta
     app = find_app(name, allowed_containers)
     if not app.can_manage:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Application is not allowlisted")
+    # Keep going past a broken container (e.g. a leftover whose network was
+    # deleted), so one stale container cannot keep the whole website down.
+    problems = []
     for container in app.containers:
-        control_container(container.name, action, allowed_containers)
-    return find_app(name, allowed_containers)
+        try:
+            control_container(container.name, action, allowed_containers)
+        except HTTPException as exc:
+            problems.append(f"{container.name}: {_short_reason(str(exc.detail))}")
+    if problems and len(problems) == len(app.containers):
+        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=f"Could not {action} {name}: " + "; ".join(problems))
+    result = find_app(name, allowed_containers)
+    result.problems = problems
+    return result
+
+
+def _short_reason(detail: str) -> str:
+    """Docker's own explanation, without the API URL around it."""
+    start, end = detail.find('("'), detail.rfind('")')
+    return detail[start + 2 : end] if start != -1 and end > start else detail

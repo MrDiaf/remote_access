@@ -134,6 +134,12 @@ also sets `pid: host` for the backend so nvidia-smi can name GPU processes.
 The GPU part is unverified: the host's NVIDIA driver was in a
 "Driver/library version mismatch" state and needs a reboot.
 
+Versioning started on 2026-11-25 at 1.0.1. `VERSION` is the single source;
+the Makefile exports it as `APP_VERSION`, the backend reports it in
+`/api/health`, and the header shows it. Record every release in
+`CHANGELOG.md`, bump `VERSION` (and `frontend/package.json`) with it, and end
+the work with a ready-to-copy commit message for the user.
+
 The next unfinished areas are:
 
 1. a Docker-based development workflow that does not require host npm;
