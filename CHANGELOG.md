@@ -3,6 +3,15 @@
 The version lives in `VERSION`. The dashboard header and `GET /api/health`
 show the running version.
 
+## 1.1.1 — 2026-12-13
+
+### Changed
+
+- **Live Status page:** the CPU, RAM, GPU, temperature, uptime, and network
+  cards update by themselves every 2 seconds. Polling pauses while the browser
+  tab is hidden and resumes at once when it comes back; the Refresh button
+  still works.
+
 ## 1.1.0 — 2026-12-13
 
 ### Added

@@ -62,3 +62,8 @@ Out of scope: AMD/Intel GPUs, per-process GPU usage, history graphs.
   frontend 10 pass; frontend image builds. In the backend container
   `get_system_info()` returns `cpu_temperature=53.4` (k10temp `Tctl`) and,
   with the GPU override, `temperature=38.0` for the RTX 3060.
+- 2026-12-13 (live refresh, 1.1.1): the Home/Status page polls
+  `GET /api/system` every 2 s (one request at a time, paused while the tab is
+  hidden). `make test` → 90 backend tests OK, frontend 10 pass; the frontend
+  image builds (`tsc && vite build`). Not yet watched in a browser on the live
+  stack.

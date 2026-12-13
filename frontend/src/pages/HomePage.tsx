@@ -27,6 +27,8 @@ function formatBytes(value: number) {
   return `${size.toFixed(size >= 10 || unit === 0 ? 0 : 1)} ${units[unit]}`;
 }
 
+const SYSTEM_REFRESH_MS = 2000;
+
 function formatTemperature(celsius: number) {
   return `${celsius.toFixed(0)} °C`;
 }
@@ -235,8 +237,40 @@ export function HomePage() {
     }
   }
 
+  // Live stats: poll every 2 s while the page is visible. Each poll waits for
+  // the previous answer, so a slow server never piles up requests.
   useEffect(() => {
-    void load();
+    let active = true;
+    let timer: number | undefined;
+    let inFlight = false;
+    async function poll() {
+      if (inFlight) return;
+      window.clearTimeout(timer);
+      if (document.visibilityState === 'visible') {
+        inFlight = true;
+        try {
+          const result = await api.system();
+          if (!active) return;
+          setSystem(result);
+          setError(null);
+        } catch (err) {
+          if (active) setError(err instanceof ApiError ? err.message : 'Unable to load system status');
+        } finally {
+          inFlight = false;
+        }
+      }
+      if (active) timer = window.setTimeout(poll, SYSTEM_REFRESH_MS);
+    }
+    function onVisibility() {
+      if (document.visibilityState === 'visible') void poll();
+    }
+    void poll();
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
   }, []);
 
   const disks = system?.disks?.length ? system.disks : system ? [system.disk] : [];

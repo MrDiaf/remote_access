@@ -49,6 +49,8 @@ otherwise the GPU card is hidden (after a driver update, until a reboot).
 Since 2026-11-26 (1.0.3) the override uses CDI (`nvidia.com/gpu=all`) and the
 Makefile requires the toolkit's CDI spec: the old `driver: nvidia` request
 lost GPU access on every systemd `daemon-reload` (automatic updates).
+Since 2026-12-13 the CPU and GPU cards also show temperatures (1.1.0), and the
+Status page refreshes itself every 2 s while the tab is visible (1.1.1).
 
 Added on 2026-10-06: a terminal UI (`tui/`, Python + Textual, `make tui`) with
 every dashboard feature except the remote desktop picture itself. It uses only
