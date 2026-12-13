@@ -12,10 +12,17 @@ None. Extends `GET /api/system` in `backend/app/system_info.py`.
 ## Scope
 
 - Backend: `GpuStats` model, `gpus` on `SystemInfo`, `nvidia-smi` reader
-- `docker-compose.gpu.yml`: grants the backend the NVIDIA GPU (`utility`
-  capability, which injects `nvidia-smi` and NVML)
-- `Makefile`: adds the override only when `docker info` lists the `nvidia`
-  runtime **and** `nvidia-smi -L` succeeds on the host. Since 2026-11-06: a
+- `docker-compose.gpu.yml`: grants the backend the NVIDIA GPU. Since
+  2026-11-26 through CDI (`devices: [nvidia.com/gpu=all]`, from the spec the
+  toolkit's `nvidia-cdi-refresh` service keeps in `/var/run/cdi`), which
+  mounts `nvidia-smi` and NVML. The older `driver: nvidia` request lost the
+  device access on every systemd `daemon-reload` (automatic updates), leaving
+  "Failed to initialize NVML: Unknown Error" until the backend restarted
+- `Makefile`: adds the override only when `nvidia-ctk cdi list` shows
+  `nvidia.com/gpu=all` **and** `nvidia-smi -L` succeeds on the host (before
+  2026-11-26: when `docker info` listed the `nvidia` runtime). Preflight
+  prints the `nvidia-ctk cdi generate` command when the runtime exists but the
+  spec does not. Since 2026-11-06: a
   driver package update left the old kernel module loaded ("driver/library
   version mismatch"), so the GPU request stopped the backend from starting.
   Now preflight warns and the stack starts without the GPU card until a reboot
@@ -36,7 +43,9 @@ Out of scope: AMD/Intel GPUs, per-process GPU usage, history graphs.
 - [x] `make test` passes (nvidia-smi parsing, `[N/A]` values skipped)
 - [x] With the override, the backend container reads the RTX 3060 on this machine
 - [x] Without the override, `gpus` is empty and the card is hidden
+- [x] GPU and CPU temperatures read from nvidia-smi and the host's hwmon sensors (1.1.0)
 - [ ] User sees the GPU card on the real server after `make up`
+- [ ] GPU card survives `sudo systemctl daemon-reload` on the real server
 
 ## Verification
 
@@ -44,3 +53,12 @@ Out of scope: AMD/Intel GPUs, per-process GPU usage, history graphs.
 - `docker compose -f docker-compose.yml -f docker-compose.gpu.yml run --rm --no-deps backend python -c '…_gpu_stats()'`
   → `NVIDIA GeForce RTX 3060, 2%, 776 MiB / 12 GiB`; without the override → `[]`.
 - Frontend image builds (`tsc && vite build`).
+- 2026-11-26 (CDI switch): `make test` → 86 backend tests OK, frontend 10 pass.
+  `docker compose -f docker-compose.yml -f docker-compose.gpu.yml --profile remote config`
+  OK; backend recreated with it shows `DeviceRequests` driver `cdi`,
+  `nvidia.com/gpu=all`, and `nvidia-smi -L` in the container lists the
+  RTX 3060. The `daemon-reload` check needs sudo and is left to the user.
+- 2026-12-13 (temperatures, 1.1.0): `make test` → 90 backend tests OK,
+  frontend 10 pass; frontend image builds. In the backend container
+  `get_system_info()` returns `cpu_temperature=53.4` (k10temp `Tctl`) and,
+  with the GPU override, `temperature=38.0` for the RTX 3060.

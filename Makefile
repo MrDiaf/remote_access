@@ -1,12 +1,14 @@
 # Every target works on the whole project, including the Guacamole services
 # that live in the "remote" Compose profile.
-# docker-compose.gpu.yml lets the backend report NVIDIA GPU usage. It is added
-# only when Docker has the NVIDIA runtime and the driver answers, since the GPU
-# request stops the backend from starting otherwise (for example after a
-# driver update, until the next reboot).
+# docker-compose.gpu.yml lets the backend report NVIDIA GPU usage through
+# CDI. It is added only when the NVIDIA Container Toolkit's CDI spec lists
+# nvidia.com/gpu=all and the driver answers, since the GPU request stops the
+# backend from starting otherwise (for example after a driver update, until the
+# next reboot).
 NVIDIA_RUNTIME := $(shell docker info --format '{{json .Runtimes}}' 2>/dev/null | grep -q nvidia && echo yes)
+NVIDIA_CDI := $(shell nvidia-ctk cdi list 2>/dev/null | grep -qx 'nvidia.com/gpu=all' && echo yes)
 NVIDIA_WORKS := $(shell nvidia-smi -L >/dev/null 2>&1 && echo yes)
-GPU_COMPOSE := $(if $(and $(NVIDIA_RUNTIME),$(NVIDIA_WORKS)),-f docker-compose.yml -f docker-compose.gpu.yml)
+GPU_COMPOSE := $(if $(and $(NVIDIA_CDI),$(NVIDIA_WORKS)),-f docker-compose.yml -f docker-compose.gpu.yml)
 COMPOSE ?= docker compose $(GPU_COMPOSE) --profile remote
 GUACAMOLE_VERSION ?= 1.6.0
 # Shown in the dashboard header and /api/health; see CHANGELOG.md.
@@ -83,6 +85,10 @@ preflight: env
 	@if [ -n "$(NVIDIA_RUNTIME)" ] && [ -z "$(NVIDIA_WORKS)" ]; then \
 		printf "warning: the NVIDIA driver does not answer (nvidia-smi fails), so the GPU card is off.\n" >&2; \
 		printf "         After a driver update this is fixed by a reboot.\n" >&2; \
+	fi
+	@if [ -n "$(NVIDIA_RUNTIME)" ] && [ -n "$(NVIDIA_WORKS)" ] && [ -z "$(NVIDIA_CDI)" ]; then \
+		printf "warning: the NVIDIA CDI spec is missing, so the GPU card is off. Create it with:\n" >&2; \
+		printf "         sudo nvidia-ctk cdi generate --output=/etc/cdi/nvidia.yaml\n" >&2; \
 	fi
 	@if grep -q '^POSTGRES_PASSWORD=replace-with' .env; then \
 		printf "warning: POSTGRES_PASSWORD in .env is still the example value.\n" >&2; \

@@ -1,16 +1,18 @@
 # Lets the backend read NVIDIA GPU usage with nvidia-smi for the Status page.
-# The Makefile adds this file only when Docker has the NVIDIA runtime
-# (NVIDIA Container Toolkit), because the request fails on hosts without it.
+# The GPU is handed over through CDI (the NVIDIA Container Toolkit's device
+# spec, kept current by its nvidia-cdi-refresh service), not the older
+# `driver: nvidia` request: with that one, a systemd daemon-reload (for
+# example during automatic updates) took the /dev/nvidia* access away from
+# the running container and nvidia-smi failed with "Failed to initialize NVML:
+# Unknown Error" until the backend was restarted. CDI devices are part of the
+# container's own device list, so a reload keeps them.
+# The Makefile adds this file only when the spec lists nvidia.com/gpu=all and
+# the driver answers, because the request fails on hosts without them.
 # pid: host lets nvidia-smi name the processes using the GPU (the Status
 # page GPU popup); in its own PID namespace it cannot see them. The backend
 # already has the Docker socket, so this grants no new control.
 services:
   backend:
     pid: host
-    deploy:
-      resources:
-        reservations:
-          devices:
-            - driver: nvidia
-              count: all
-              capabilities: [gpu, utility]
+    devices:
+      - nvidia.com/gpu=all

@@ -3,6 +3,40 @@
 The version lives in `VERSION`. The dashboard header and `GET /api/health`
 show the running version.
 
+## 1.1.0 — 2026-12-13
+
+### Added
+
+- **Temperatures on the Status page:** the CPU card shows the CPU package
+  temperature (AMD `Tctl`, Intel `Package id 0`, or an ARM `cpu_thermal`
+  sensor) and the GPU card shows the GPU temperature next to the VRAM. A
+  server without a known sensor simply shows no temperature.
+  `GET /api/system` now returns `cpu_temperature` and `gpus[].temperature`
+  (°C, or `null`).
+
+## 1.0.3 — 2026-11-26
+
+### Fixed
+
+- **GPU card vanished after automatic updates:** a systemd `daemon-reload`
+  took the running backend's `/dev/nvidia*` access away, so `nvidia-smi`
+  failed with "Failed to initialize NVML: Unknown Error" until the backend was
+  restarted. `docker-compose.gpu.yml` now hands the GPU over through CDI
+  (`nvidia.com/gpu=all`, the spec the NVIDIA Container Toolkit keeps current),
+  which a reload keeps. The Makefile adds it when that spec exists;
+  `make preflight` prints the `nvidia-ctk cdi generate` command when it
+  doesn't. Run `make up` once on the server to switch over.
+
+## 1.0.2 — 2026-11-25
+
+### Fixed
+
+- **GPU card:** also explains the case where the server has an NVIDIA card but
+  no NVIDIA driver loaded at all (seen after a reboot into a new kernel whose
+  NVIDIA module package was left half installed by automatic updates). It
+  gives the commands to finish the update: `sudo dpkg --configure -a`,
+  `sudo apt full-upgrade`, reboot, `make up`.
+
 ## 1.0.1 — 2026-11-25
 
 ### Fixed

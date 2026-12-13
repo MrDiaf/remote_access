@@ -44,6 +44,7 @@ export type GpuStats = {
   name: string;
   percent: number;
   memory: { total: number; used: number; percent: number };
+  temperature?: number | null;
 };
 
 export type UsageSort = 'cpu' | 'memory' | 'gpu';
@@ -86,6 +87,7 @@ export type SystemInfo = {
   disks: DiskStats[];
   gpus?: GpuStats[];
   gpu_notice?: string | null;
+  cpu_temperature?: number | null;
   uptime_seconds: number;
   load_average: number[];
   network: {

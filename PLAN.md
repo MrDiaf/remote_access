@@ -41,7 +41,9 @@ Status: implemented; waiting for confirmation on the real server.
 - [x] `make test` passes
 - [x] Backend reads NVIDIA GPU usage and VRAM when the GPU override is active
 - [x] GPU card hidden when no NVIDIA runtime is available
+- [x] GPU and CPU temperatures read from nvidia-smi and the host's hwmon sensors (1.1.0)
 - [ ] User sees the GPU card on the real server after `make up`
+- [ ] GPU card survives `sudo systemctl daemon-reload` on the real server
 
 ## Milestone 05 — Terminal UI frontend (`guidelines/milestones/05-tui-frontend.md`)
 

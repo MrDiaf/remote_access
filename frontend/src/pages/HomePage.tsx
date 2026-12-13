@@ -27,6 +27,10 @@ function formatBytes(value: number) {
   return `${size.toFixed(size >= 10 || unit === 0 ? 0 : 1)} ${units[unit]}`;
 }
 
+function formatTemperature(celsius: number) {
+  return `${celsius.toFixed(0)} °C`;
+}
+
 function formatDuration(seconds: number) {
   const days = Math.floor(seconds / 86400);
   const hours = Math.floor((seconds % 86400) / 3600);
@@ -258,6 +262,7 @@ export function HomePage() {
           icon={Cpu}
           label="CPU"
           value={system ? `${system.cpu_percent.toFixed(0)}%` : '-'}
+          detail={system?.cpu_temperature != null ? formatTemperature(system.cpu_temperature) : undefined}
           onClick={() => setUsage('cpu')}
         />
         <StatCard
@@ -276,7 +281,12 @@ export function HomePage() {
             icon={Gpu}
             label={system.gpus!.length > 1 ? `GPU ${index + 1}` : 'GPU'}
             value={`${gpu.percent.toFixed(0)}%`}
-            detail={`VRAM ${formatBytes(gpu.memory.used)} / ${formatBytes(gpu.memory.total)}`}
+            detail={[
+              `VRAM ${formatBytes(gpu.memory.used)} / ${formatBytes(gpu.memory.total)}`,
+              gpu.temperature != null ? formatTemperature(gpu.temperature) : null,
+            ]
+              .filter(Boolean)
+              .join(' · ')}
             onClick={() => setUsage('gpu')}
           />
         ))}

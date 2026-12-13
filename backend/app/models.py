@@ -83,6 +83,8 @@ class GpuStats(BaseModel):
     name: str
     percent: float
     memory: MemoryStats
+    # Degrees Celsius; None when the GPU does not report it.
+    temperature: float | None = None
 
 
 class UsageProcess(BaseModel):
@@ -164,6 +166,8 @@ class SystemInfo(BaseModel):
     gpus: list[GpuStats] = []
     # Why there is no GPU card although the server has an NVIDIA driver.
     gpu_notice: str | None = None
+    # CPU package temperature in degrees Celsius; None without a known sensor.
+    cpu_temperature: float | None = None
     uptime_seconds: int
     load_average: list[float]
     network: NetworkStats

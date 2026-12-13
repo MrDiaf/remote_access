@@ -46,6 +46,9 @@ Added on 2026-09-28: the Status page shows NVIDIA GPU usage and VRAM. The
 Makefile adds `docker-compose.gpu.yml` (GPU `utility` access for the backend)
 only when Docker has the `nvidia` runtime and `nvidia-smi` works on the host;
 otherwise the GPU card is hidden (after a driver update, until a reboot).
+Since 2026-11-26 (1.0.3) the override uses CDI (`nvidia.com/gpu=all`) and the
+Makefile requires the toolkit's CDI spec: the old `driver: nvidia` request
+lost GPU access on every systemd `daemon-reload` (automatic updates).
 
 Added on 2026-10-06: a terminal UI (`tui/`, Python + Textual, `make tui`) with
 every dashboard feature except the remote desktop picture itself. It uses only
