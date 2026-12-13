@@ -169,9 +169,16 @@ tree. Their unfinished items are listed in the `PLAN.md` backlog and under
 - `guacamole`, `guacd`, `guacamole-db`: browser remote-desktop stack in the
   `remote` Compose profile. The Makefile always passes `--profile remote`, so
   `make up` and `make down` include it.
+- `moonlight-web`: the default remote-desktop viewer since 1.2.0 (user
+  decision, 2026-12-13), in the `stream` Compose profile, which the Makefile
+  now also always passes (`STREAM_BIND` = Docker bridge gateway). It streams
+  from Sunshine, a user service on the host. The Remote Desktop page embeds
+  `/stream/` and has a Moonlight | Guacamole switch (remembered per browser);
+  Guacamole is the fallback.
 - Cockpit: intentionally installed on the host OS.
-- GNOME Remote Desktop over RDP: default way to expose the real, logged-in
-  physical Ubuntu desktop.
+- GNOME Remote Desktop over RDP: the fallback way (through Guacamole) to show
+  the real, logged-in physical Ubuntu desktop; Sunshine + Moonlight-Web is
+  the default.
 - xrdp with XFCE: alternate way to provide a separate management desktop, not
   the default physical-screen path.
 

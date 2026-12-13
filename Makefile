@@ -9,7 +9,10 @@ NVIDIA_RUNTIME := $(shell docker info --format '{{json .Runtimes}}' 2>/dev/null 
 NVIDIA_CDI := $(shell nvidia-ctk cdi list 2>/dev/null | grep -qx 'nvidia.com/gpu=all' && echo yes)
 NVIDIA_WORKS := $(shell nvidia-smi -L >/dev/null 2>&1 && echo yes)
 GPU_COMPOSE := $(if $(and $(NVIDIA_CDI),$(NVIDIA_WORKS)),-f docker-compose.yml -f docker-compose.gpu.yml)
-COMPOSE ?= docker compose $(GPU_COMPOSE) --profile remote
+# Moonlight-Web (the default remote desktop viewer) is in the "stream" profile.
+# Its web UI binds to the Docker bridge gateway, reachable only through Caddy.
+export STREAM_BIND := $(or $(shell docker network inspect bridge -f '{{(index .IPAM.Config 0).Gateway}}' 2>/dev/null),172.17.0.1)
+COMPOSE ?= docker compose $(GPU_COMPOSE) --profile remote --profile stream
 GUACAMOLE_VERSION ?= 1.6.0
 # Shown in the dashboard header and /api/health; see CHANGELOG.md.
 export APP_VERSION := $(shell cat VERSION 2>/dev/null)

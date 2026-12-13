@@ -415,6 +415,13 @@ Limits of the experiment:
 
 ## Remote Desktop In Detail
 
+The **Remote Desktop** page shows the server's real screen through
+**Moonlight** (Sunshine on the server, Moonlight-Web in the browser), which
+has the lowest delay. If it does not connect, press **Guacamole** above the
+window to switch to the older RDP path; the page remembers your choice in
+that browser. **Low-latency stream (beta)** opens Moonlight in its own tab,
+and **Open Guacamole** does the same for Guacamole. `make up` starts both.
+
 Use **GNOME Remote Desktop over RDP** to control the actual logged-in Ubuntu
 desktop. Use xrdp/XFCE only if you want a separate management session (see
 [Separate xrdp/XFCE Session](#separate-xrdpxfce-session)).

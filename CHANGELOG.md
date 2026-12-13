@@ -3,6 +3,25 @@
 The version lives in `VERSION`. The dashboard header and `GET /api/health`
 show the running version.
 
+## 1.2.0 — 2026-12-13
+
+### Changed
+
+- **Remote Desktop page:** the embedded window now shows the Sunshine stream
+  through **Moonlight-Web** instead of Guacamole. A **Moonlight | Guacamole**
+  switch above it falls back to Guacamole (remembered per browser). The
+  "Low-latency stream (beta)" button stays and opens Moonlight in its own
+  tab; the Guacamole button is now "Open Guacamole". Guacamole's phone
+  keyboard/touchpad overlay only shows in Guacamole mode.
+- `make up`, `make refresh`, `restart`, and `logs` now include Moonlight-Web
+  (the `stream` profile). `make up-lite` still leaves both viewers off.
+
+### Added
+
+- Remote Desktop status shows **Sunshine** (answering on the host) and the
+  **Moonlight-Web** container next to the Guacamole parts; the setup
+  checklist and connection text describe the active viewer.
+
 ## 1.1.1 — 2026-12-13
 
 ### Changed

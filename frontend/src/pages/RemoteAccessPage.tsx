@@ -15,6 +15,20 @@ type RemoteAccessPageProps = {
   settings: DashboardSettings | null;
 };
 
+// The embedded window: Moonlight-Web (Sunshine stream) by default, Guacamole
+// (RDP) as the fallback. The choice is remembered per browser.
+type Viewer = 'moonlight' | 'guacamole';
+const VIEWER_KEY = 'scp.remote.viewer';
+const STREAM_URL = '/stream/';
+
+function readViewer(): Viewer {
+  try {
+    return window.localStorage.getItem(VIEWER_KEY) === 'guacamole' ? 'guacamole' : 'moonlight';
+  } catch {
+    return 'moonlight';
+  }
+}
+
 type GuacamolePreferences = {
   emulateAbsoluteMouse?: boolean;
   inputMethod?: string;
@@ -104,10 +118,22 @@ export function RemoteAccessPage({ settings }: RemoteAccessPageProps) {
   const [touchMouseMode, setTouchMouseMode] = useState<TouchMouseMode>(initializeGuacamoleTouchPreferences);
   const [guacamoleFrameKey, setGuacamoleFrameKey] = useState(0);
   const [guacamoleFrameBlank, setGuacamoleFrameBlank] = useState(false);
+  const [viewer, setViewer] = useState<Viewer>(readViewer);
+
+  function chooseViewer(next: Viewer) {
+    setViewer(next);
+    try {
+      window.localStorage.setItem(VIEWER_KEY, next);
+    } catch {
+      // Only a convenience; the default is used next time.
+    }
+  }
 
   const guacamoleUrl = status?.guacamole_url || settings?.links.guacamole?.url || '/guacamole/';
   const guacamoleFrameSrc = guacamoleFrameBlank ? 'about:blank' : guacamoleUrl;
-  const touchInput = hasTouchInput();
+  // The phone keyboard and touchpad overlay drive Guacamole only;
+  // Moonlight-Web has its own touch controls.
+  const touchInput = hasTouchInput() && viewer === 'guacamole';
   const remoteInput = settings?.remote_input || defaultRemoteInput;
   const rdpTarget = useMemo(
     () => (status ? `${status.rdp_host}:${status.rdp_port}` : 'host.docker.internal:3389'),
@@ -350,7 +376,13 @@ export function RemoteAccessPage({ settings }: RemoteAccessPageProps) {
           <div>
             <h1>Remote Desktop</h1>
             <p>
-              {status?.protocol || 'RDP'} via Guacamole to <strong>{rdpTarget}</strong>
+              {viewer === 'moonlight' ? (
+                <>Moonlight stream of the server's screen (Sunshine)</>
+              ) : (
+                <>
+                  {status?.protocol || 'RDP'} via Guacamole to <strong>{rdpTarget}</strong> (fallback)
+                </>
+              )}
             </p>
           </div>
           <div className="desktopStageActions">
@@ -362,14 +394,31 @@ export function RemoteAccessPage({ settings }: RemoteAccessPageProps) {
               {focusMode ? <Minimize2 size={16} aria-hidden="true" /> : <Maximize2 size={16} aria-hidden="true" />}
               {focusMode ? 'Exit Focus' : 'Focus'}
             </button>
-            {/* Experimental Sunshine + Moonlight-Web stream (make stream-up). */}
-            <a className="button secondary" href="/stream/" target="_blank" rel="noreferrer">
+            <div className="segmentedControl" role="group" aria-label="Remote desktop viewer">
+              <button
+                className={viewer === 'moonlight' ? 'segmentedButton active' : 'segmentedButton'}
+                type="button"
+                aria-pressed={viewer === 'moonlight'}
+                onClick={() => chooseViewer('moonlight')}
+              >
+                Moonlight
+              </button>
+              <button
+                className={viewer === 'guacamole' ? 'segmentedButton active' : 'segmentedButton'}
+                type="button"
+                aria-pressed={viewer === 'guacamole'}
+                onClick={() => chooseViewer('guacamole')}
+              >
+                Guacamole
+              </button>
+            </div>
+            <a className="button secondary" href={STREAM_URL} target="_blank" rel="noreferrer">
               <ExternalLink size={16} aria-hidden="true" />
               Low-latency stream (beta)
             </a>
             <a className="button primary remoteLaunch large" href={guacamoleUrl} target="_blank" rel="noreferrer">
               <ExternalLink size={18} aria-hidden="true" />
-              Open Remote Desktop
+              Open Guacamole
             </a>
           </div>
         </div>
@@ -421,14 +470,25 @@ export function RemoteAccessPage({ settings }: RemoteAccessPageProps) {
               onInput={handleMobileKeyboardInput}
             />
           ) : null}
-          <iframe
-            key={guacamoleFrameKey}
-            ref={remoteFrameRef}
-            className="remoteFrame"
-            src={guacamoleFrameSrc}
-            title="Guacamole Remote Desktop"
-            allow="fullscreen; clipboard-read; clipboard-write"
-          />
+          {viewer === 'moonlight' ? (
+            <iframe
+              key="moonlight"
+              ref={remoteFrameRef}
+              className="remoteFrame"
+              src={STREAM_URL}
+              title="Moonlight Remote Desktop"
+              allow="fullscreen; autoplay; gamepad; keyboard-map; clipboard-read; clipboard-write"
+            />
+          ) : (
+            <iframe
+              key={`guacamole-${guacamoleFrameKey}`}
+              ref={remoteFrameRef}
+              className="remoteFrame"
+              src={guacamoleFrameSrc}
+              title="Guacamole Remote Desktop"
+              allow="fullscreen; clipboard-read; clipboard-write"
+            />
+          )}
         </div>
       </section>
 
@@ -468,6 +528,16 @@ export function RemoteAccessPage({ settings }: RemoteAccessPageProps) {
         </div>
         <div className="statusGrid">
           <div className="statusTile">
+            <span>Sunshine</span>
+            <StatusBadge status={status?.sunshine_reachable ? 'online' : 'offline'} />
+            <small>{status?.sunshine_reachable ? 'streaming server on the host' : status?.sunshine_detail || 'not answering'}</small>
+          </div>
+          <div className="statusTile">
+            <span>Moonlight-Web</span>
+            <StatusBadge status={containerTone(status?.stream_container || 'unknown')} />
+            <small>browser stream client</small>
+          </div>
+          <div className="statusTile">
             <span>Guacamole</span>
             <StatusBadge status={containerTone(status?.guacamole_container || 'unknown')} />
             <small>web gateway</small>
@@ -496,10 +566,10 @@ export function RemoteAccessPage({ settings }: RemoteAccessPageProps) {
         </div>
         <div className="checklist">
           {[
-            'xrdp installed and active on the host',
-            'XFCE installed for the remote desktop session',
-            'Guacamole stack running with make remote-up',
-            'Guacamole RDP connection configured',
+            'Sunshine installed and running on the host (make install-sunshine)',
+            'Moonlight-Web paired with Sunshine (the first time it shows a PIN to enter in Sunshine)',
+            'make up starts Moonlight-Web and the Guacamole fallback',
+            'Guacamole RDP connection configured, for the fallback',
             'Access is through LAN, Tailscale, WireGuard, or another VPN'
           ].map((item) => (
             <div key={item}>
@@ -517,8 +587,17 @@ export function RemoteAccessPage({ settings }: RemoteAccessPageProps) {
         <div className="methodSummary">
           <Monitor size={24} aria-hidden="true" />
           <div>
-            <strong>{status?.connection_hint || 'RDP to host.docker.internal:3389'}</strong>
-            <span>xrdp usually opens a separate XFCE server-management session. Use VNC later for the exact physical monitor session.</span>
+            {viewer === 'moonlight' ? (
+              <>
+                <strong>Sunshine stream of the physical screen, played by Moonlight-Web</strong>
+                <span>Video goes over WebRTC (UDP 40000-40010) on the LAN or Tailscale. If it does not connect, switch to Guacamole above.</span>
+              </>
+            ) : (
+              <>
+                <strong>{status?.connection_hint || 'RDP to host.docker.internal:3389'}</strong>
+                <span>GNOME Remote Desktop shares the logged-in screen over RDP; Guacamole shows it in the browser.</span>
+              </>
+            )}
           </div>
         </div>
       </section>

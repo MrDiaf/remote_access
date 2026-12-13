@@ -147,6 +147,9 @@ export type RemoteDesktopStatus = {
   guacd_container: string;
   database_container: string;
   connection_hint: string;
+  stream_container?: string;
+  sunshine_reachable?: boolean;
+  sunshine_detail?: string | null;
 };
 
 export type ActionSummary = {

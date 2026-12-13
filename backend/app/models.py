@@ -203,6 +203,10 @@ class RemoteDesktopStatus(BaseModel):
     guacd_container: str
     database_container: str
     connection_hint: str
+    # The default viewer: Moonlight-Web (container) streaming from Sunshine (host).
+    stream_container: str = "unknown"
+    sunshine_reachable: bool = False
+    sunshine_detail: str | None = None
 
 
 class ActionSummary(BaseModel):

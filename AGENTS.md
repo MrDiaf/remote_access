@@ -21,10 +21,12 @@ and run relevant checks before changing a milestone's status.
 ## Project Direction
 
 `server-control-panel` is a Docker Compose based, LAN/VPN-first control portal
-for an Ubuntu home server. Browser-based remote desktop through Apache
-Guacamole and GNOME Remote Desktop is the primary feature.
+for an Ubuntu home server. Browser-based remote desktop of the physical screen
+is the primary feature.
 
-- Keep Guacamole/GNOME Remote Desktop as the default physical-screen path.
+- The default physical-screen path is Sunshine (host) streamed through
+  Moonlight-Web (user decision, 2026-12-13). Keep Guacamole/GNOME Remote
+  Desktop working as the fallback, selectable on the Remote Desktop page.
 - Use xrdp/XFCE only when the user wants a separate management session.
 - Do not build a custom remote desktop or video-streaming protocol.
 - Do not expose the dashboard or administrative services to the public
