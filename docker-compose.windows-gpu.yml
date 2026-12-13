@@ -1,0 +1,12 @@
+# Windows host: lets the backend run nvidia-smi for the Status page GPU card.
+# Docker Desktop passes NVIDIA GPUs through WSL 2. scripts/windows/ronnyhub.ps1
+# adds this file only when nvidia-smi works on Windows.
+services:
+  backend:
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu, utility]

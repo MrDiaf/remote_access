@@ -1,0 +1,62 @@
+# Windows host (Docker Desktop with the WSL 2 engine). Added on top of
+# docker-compose.yml by scripts/windows/ronnyhub.ps1 (`just up`); never used on
+# Ubuntu. Paths such as "/" and "/run/desktop/mnt/host" are inside Docker
+# Desktop's own Linux VM, where the Windows drives appear as
+# /run/desktop/mnt/host/c, /run/desktop/mnt/host/d, ...
+#
+# Guacamole (the "remote" profile) is not started on Windows: Windows 11 Home
+# has no RDP server to connect to. Sunshine + Moonlight-Web is the only remote
+# desktop path here.
+services:
+  reverse-proxy:
+    environment:
+      # Moonlight-Web is on the Compose network here, not the host network.
+      STREAM_UPSTREAM: moonlight-web:8091
+
+  backend:
+    environment:
+      # One drive card per Windows drive letter (c, d, ...). Its path, "/c",
+      # is relative to /host-root below, so the disk usage explorer opens it.
+      HOST_MEDIA_ROOTS: /host-mnt
+      HOST_MEDIA_HOST_ROOTS: /
+      # The VM runs on UTC; the script sets TZ from Windows (or .env).
+      TZ: ${TZ:-UTC}
+      # The VM's own route points at Docker's NAT, not the home router, so the
+      # script passes the Windows default gateway.
+      NETMON_GATEWAY: ${NETMON_GATEWAY:-}
+    # Same targets as docker-compose.yml, so these replace them. Docker Desktop
+    # cannot bind its VM root "/" at all (rslave: "not a shared mount";
+    # rprivate: "contains the daemon root"), and /run/media does not exist
+    # there. So /host-root is the Windows drives, not a Linux root: the disk
+    # usage explorer works, while reads of the host's /proc (Websites scan of
+    # listening ports, per-process usage) fall back or find nothing.
+    volumes:
+      - type: bind
+        source: /run/desktop/mnt/host
+        target: /host-media
+        read_only: true
+        bind:
+          propagation: rprivate
+      - type: bind
+        source: /run/desktop/mnt/host
+        target: /host-mnt
+        read_only: true
+        bind:
+          propagation: rprivate
+      - type: bind
+        source: /run/desktop/mnt/host
+        target: /host-root
+        read_only: true
+        bind:
+          propagation: rprivate
+
+  moonlight-web:
+    # Docker Desktop's host network is its VM, not Windows, so WebRTC would
+    # offer VM addresses. Use the Compose network, publish the media ports,
+    # and announce the PC's LAN address instead.
+    network_mode: !reset null
+    environment:
+      BIND_ADDRESS: 0.0.0.0:8091
+      WEBRTC_NAT_1TO1_HOST: ${STREAM_HOST_IP:-127.0.0.1}
+    ports:
+      - "40000-40010:40000-40010/udp"

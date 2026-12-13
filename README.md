@@ -47,6 +47,61 @@ public internet.
 Keep these ports private: dashboard `8080`, Guacamole `8081`, SSH `22`,
 RDP `3389`, VNC `5900`, Portainer `9443`, Cockpit `9090`.
 
+## Running On A Windows PC
+
+The `windows` branch also runs RonnyHub on a Windows 10/11 PC with Docker
+Desktop. There you use `just` instead of `make`. Everything below this
+section describes the Ubuntu server.
+
+Install the prerequisites once, in an **admin** PowerShell:
+
+```powershell
+wsl --update
+winget install -e --id Docker.DockerDesktop
+winget install -e --id Casey.Just
+winget install -e --id LizardByte.Sunshine          # remote desktop
+Add-WindowsCapability -Online -Name OpenSSH.Server~~~~0.0.1.0   # Terminal page
+Start-Service sshd; Set-Service sshd -StartupType Automatic
+```
+
+Restart, open Docker Desktop once, and turn on **Settings > General > Start
+Docker Desktop when you sign in**. Then, in a normal PowerShell in the project
+folder:
+
+```powershell
+just up       # create .env, build, start, print the URLs, check this PC
+just down     # stop everything; data is kept
+just doctor   # check Docker, SSH server, Sunshine, GPU, start-at-login
+just          # all commands
+```
+
+Open `http://<pc-ip>:8080` from another device. If Windows asks whether Docker
+may use the network, allow **private** networks. On the Terminal page, log in
+with your Windows username and password (for a Microsoft account, that
+account's password).
+
+Remote desktop on Windows uses Sunshine through Moonlight-Web only. Guacamole
+is not started, because Windows Home has no RDP server. Set Sunshine's admin
+login once at `https://localhost:47990`, then pair it on the Remote Desktop
+page. The video travels over UDP ports 40000-40010 to the PC's LAN address,
+which `just up` detects. To use another address, set `STREAM_HOST_IP` in
+`.env`.
+
+Differences from Ubuntu:
+
+- The Status page's CPU, RAM, uptime, and app popups describe Docker
+  Desktop's Linux VM, not all of Windows. The GPU card is the real GPU.
+- The drive cards are your Windows drives (`c`, `d`, ...), plus Docker's `wsl`
+  and `wslg`. Open a folder below `c` in the disk usage view, because scanning
+  all of `C:` takes longer than the 5-minute limit.
+- The Websites page does not find sites by itself; add them by hand.
+- Steam control and the guided host setup are Ubuntu only.
+- After a reboot, RonnyHub comes back once you sign in to Windows and Docker
+  Desktop starts.
+
+`.env` can set `TZ` (for example `Europe/Stockholm`), `STREAM_HOST_IP`, and
+`NETMON_GATEWAY`. If you leave them empty, `just up` reads them from Windows.
+
 ## Prerequisites
 
 On the Ubuntu server:

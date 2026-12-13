@@ -145,6 +145,19 @@ the Makefile exports it as `APP_VERSION`, the backend reports it in
 `CHANGELOG.md`, bump `VERSION` (and `frontend/package.json`) with it, and end
 the work with a ready-to-copy commit message for the user.
 
+Added on 2026-12-13 on the `windows` branch (milestone 12, user decision): the
+stack also runs on the user's Windows 11 Home PC (Docker Desktop, WSL 2,
+RTX 5070). The Windows interface is a `justfile` whose recipes call
+`scripts/windows/ronnyhub.ps1` (the Makefile stays the Ubuntu interface).
+`docker-compose.windows.yml` replaces the host mounts (Docker Desktop cannot
+bind its VM root, so `/host-root` is the Windows drives at
+`/run/desktop/mnt/host`), runs Moonlight-Web on the Compose network with
+`WEBRTC_NAT_1TO1_HOST` = the PC's LAN IP, and points Caddy at it through
+`STREAM_UPSTREAM`. Guacamole is not started (no RDP server on Windows Home).
+Status CPU/RAM/process data describe Docker Desktop's VM; the milestone file
+lists every accepted limitation. `.gitattributes` now keeps `*.sh` LF: the
+Windows checkout had turned them CRLF and broke the terminal login script.
+
 The next unfinished areas are:
 
 1. a Docker-based development workflow that does not require host npm;

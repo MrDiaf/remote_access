@@ -16,8 +16,10 @@
 	# Moonlight-Web uses relative asset paths, so it needs the trailing slash.
 	redir /stream /stream/ 308
 
+	# Ubuntu: Moonlight-Web on the host network. Windows (docker-compose.windows.yml)
+	# sets STREAM_UPSTREAM=moonlight-web:8091 on the Compose network instead.
 	handle /stream* {
-		reverse_proxy host.docker.internal:8091
+		reverse_proxy {$STREAM_UPSTREAM:host.docker.internal:8091}
 	}
 
 	handle /guacamole* {

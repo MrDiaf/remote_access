@@ -3,6 +3,29 @@
 The version lives in `VERSION`. The dashboard header and `GET /api/health`
 show the running version.
 
+## Unreleased — `windows` branch
+
+### Added
+
+- **Run on a Windows PC** with Docker Desktop: `just up`, `just down`,
+  `just doctor`, and the other recipes in `justfile` (logic in
+  `scripts/windows/ronnyhub.ps1`). `docker-compose.windows.yml` maps the
+  Windows drives, runs Moonlight-Web on the Compose network with its WebRTC
+  ports published, and sets the time zone and home router from Windows.
+  `docker-compose.windows-gpu.yml` adds the NVIDIA GPU when `nvidia-smi` works.
+  Guacamole is not started on Windows (Windows Home has no RDP server).
+
+### Fixed
+
+- `.gitattributes` keeps `*.sh` files LF. A Windows checkout with
+  `core.autocrlf` turned them CRLF, which broke the terminal container's
+  login script and the Steam forced-command tests.
+
+### Changed
+
+- The Caddyfile's `/stream` upstream reads `STREAM_UPSTREAM`; the default is
+  unchanged (`host.docker.internal:8091`), so Ubuntu behaves as before.
+
 ## 1.2.0 — 2026-12-13
 
 ### Changed

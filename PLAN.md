@@ -133,6 +133,20 @@ Status: implemented; waiting for confirmation on the real server.
 - [ ] After a reboot and `make up`, the GPU popup lists the apps using the GPU
 - [ ] User confirms the popups on the live stack
 
+## Milestone 12 — Run RonnyHub on a Windows PC (`guidelines/milestones/12-windows-host.md`)
+
+Status: implemented on the `windows` branch; waiting for the user's checks on their PC.
+
+- [x] `just up` (its script) builds and starts all six containers healthy on the user's PC
+- [x] Dashboard, `/api/health`, and `/stream/` answer on port 8080
+- [x] GPU card shows the RTX 5070 with temperature
+- [x] Drive card for `C:` and the disk usage explorer list Windows folders
+- [x] Network page pings the real home router; times are in local time
+- [x] `just doctor` reports Docker, start-at-login, OpenSSH Server, Sunshine, and GPU
+- [ ] `just` itself runs every recipe (just was not installed during the session)
+- [ ] User logs in on the Terminal page after enabling OpenSSH Server
+- [ ] User pairs Moonlight-Web with Sunshine and streams the desktop from another device
+
 ## Backlog (no milestone file yet)
 
 These are described in `handoff.md` under "Known Unfinished Work". Write a
