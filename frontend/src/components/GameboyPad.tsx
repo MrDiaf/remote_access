@@ -1,5 +1,5 @@
-import { ArrowUpDown, Check, LogOut, Menu, Pencil, Plus, Trash2, X } from 'lucide-react';
-import { type PointerEvent, type RefObject, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { Check, LogOut, Menu, Move, Pencil, Plus, Trash2, X } from 'lucide-react';
+import { type CSSProperties, type PointerEvent, type RefObject, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 
 import { ApiError, api, type GamepadButton, type GamepadProfile } from '../api/client';
 import { HeldKeys, type StreamInput, Touchpad, freeSpot, keyGroups, keyLabel, placeOf } from '../gamepad';
@@ -58,6 +58,14 @@ function useSideways() {
     },
     () => window.matchMedia(SIDEWAYS).matches
   );
+}
+
+// Without this, Chrome reads a quick flick as a fling and swallows the next tap,
+// for example on Save. React's own touch listeners are passive.
+function claimTouches(element: HTMLElement | null) {
+  const claim = (event: TouchEvent) => event.preventDefault();
+  element?.addEventListener('touchstart', claim, { passive: false });
+  return () => element?.removeEventListener('touchstart', claim);
 }
 
 // crypto.randomUUID needs HTTPS, which this dashboard does not have.
@@ -135,6 +143,51 @@ function PadButton({ button, place, editing, selected, onPress, onRelease, onSel
   );
 }
 
+type Place = { x: number; y: number };
+
+// The 4px .padControls keeps on each side.
+const PANEL_MARGINS = 8;
+
+/** Drags the panel it is in. The place is in percent of the free space around the panel. */
+function PanelGrip({ place, onMove }: { place: Place; onMove: (place: Place) => void }) {
+  const dragRef = useRef<{ clientX: number; clientY: number; place: Place } | null>(null);
+
+  function handleDown(event: PointerEvent<HTMLButtonElement>) {
+    event.currentTarget.setPointerCapture(event.pointerId);
+    dragRef.current = { clientX: event.clientX, clientY: event.clientY, place };
+  }
+
+  function handleMove(event: PointerEvent<HTMLButtonElement>) {
+    const drag = dragRef.current;
+    const panel = event.currentTarget.closest<HTMLElement>('.padControls');
+    const stage = panel?.parentElement;
+    if (!drag || !panel || !stage) return;
+    const along = (from: number, moved: number, free: number) =>
+      free > 0 ? clampPercent(from + (moved / free) * 100) : from;
+    onMove({
+      x: along(drag.place.x, event.clientX - drag.clientX, stage.clientWidth - panel.offsetWidth - PANEL_MARGINS),
+      y: along(drag.place.y, event.clientY - drag.clientY, stage.clientHeight - panel.offsetHeight - PANEL_MARGINS)
+    });
+  }
+
+  return (
+    <button
+      ref={claimTouches}
+      className="button secondary padGrip"
+      type="button"
+      aria-label="Drag to move this panel"
+      onPointerDown={handleDown}
+      onPointerMove={handleMove}
+      onLostPointerCapture={() => {
+        dragRef.current = null;
+      }}
+    >
+      <Move size={16} aria-hidden="true" />
+      Move
+    </button>
+  );
+}
+
 /**
  * Gameboy mode: a touchpad with buttons on it. Sideways it lies over the whole
  * stream; upright it fills the screen below the stream.
@@ -148,7 +201,8 @@ export function GameboyPad({ frameRef, streamUrl, onExit }: GameboyPadProps) {
   const [streaming, setStreaming] = useState(false);
   // Sideways only: the controls are folded into a menu button.
   const [menuOpen, setMenuOpen] = useState(false);
-  const [panelLow, setPanelLow] = useState(false);
+  // Sideways the controls lie over the pad, so they can be dragged off a button.
+  const [panelPlace, setPanelPlace] = useState<Place>({ x: 50, y: 0 });
   const sideways = useSideways();
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -245,16 +299,6 @@ export function GameboyPad({ frameRef, streamUrl, onExit }: GameboyPadProps) {
     };
   }, [frameRef, hideArrow]);
 
-  // Without this, Chrome reads a quick flick on the pad as a fling and swallows
-  // the next tap, for example on Save. React's own touch listeners are passive.
-  const padRef = useRef<HTMLDivElement | null>(null);
-  useEffect(() => {
-    const element = padRef.current;
-    const claim = (event: TouchEvent) => event.preventDefault();
-    element?.addEventListener('touchstart', claim, { passive: false });
-    return () => element?.removeEventListener('touchstart', claim);
-  }, [showPad]);
-
   // Nothing may stay pressed on the server when the pad is no longer in use.
   useEffect(() => {
     const release = () => {
@@ -296,7 +340,7 @@ export function GameboyPad({ frameRef, streamUrl, onExit }: GameboyPadProps) {
 
   function addProfile() {
     const id = newId();
-    setDraft([...list, { id, name: `Profile ${list.length + 1}`, sensitivity: 2.5, buttons: [] }]);
+    setDraft([...list, { id, name: `Profile ${list.length + 1}`, sensitivity: 2.5, opacity: 40, buttons: [] }]);
     chooseProfile(id);
   }
 
@@ -308,7 +352,6 @@ export function GameboyPad({ frameRef, streamUrl, onExit }: GameboyPadProps) {
 
   function stopEditing() {
     setMenuOpen(false);
-    setPanelLow(false);
     setDraft(null);
     setSelected(null);
     setError(null);
@@ -351,7 +394,10 @@ export function GameboyPad({ frameRef, streamUrl, onExit }: GameboyPadProps) {
       ) : null}
 
       {folded ? null : (
-        <div className={panelLow ? 'padControls low' : 'padControls'}>
+        <div
+          className="padControls"
+          style={{ '--panel-x': panelPlace.x, '--panel-y': panelPlace.y } as CSSProperties}
+        >
           {editing ? (
             <div className="padEditor">
               <div className="padEditorRow">
@@ -424,17 +470,32 @@ export function GameboyPad({ frameRef, streamUrl, onExit }: GameboyPadProps) {
               ) : (
                 <small>Drag a button to move it. Tap it to change its size or remove it.</small>
               )}
-              <label className="padSpeed">
-                Cursor speed
-                <input
-                  type="range"
-                  min="0.5"
-                  max="8"
-                  step="0.5"
-                  value={profile.sensitivity}
-                  onChange={(event) => changeProfile({ sensitivity: Number(event.target.value) })}
-                />
-              </label>
+              <div className="padEditorRow">
+                <label className="padSlider">
+                  Speed
+                  <input
+                    aria-label="Cursor speed"
+                    type="range"
+                    min="0.5"
+                    max="8"
+                    step="0.5"
+                    value={profile.sensitivity}
+                    onChange={(event) => changeProfile({ sensitivity: Number(event.target.value) })}
+                  />
+                </label>
+                <label className="padSlider">
+                  Opacity
+                  <input
+                    aria-label="Button opacity"
+                    type="range"
+                    min="10"
+                    max="100"
+                    step="5"
+                    value={profile.opacity}
+                    onChange={(event) => changeProfile({ opacity: Number(event.target.value) })}
+                  />
+                </label>
+              </div>
             </div>
           ) : null}
 
@@ -452,18 +513,9 @@ export function GameboyPad({ frameRef, streamUrl, onExit }: GameboyPadProps) {
                 Load profiles
               </button>
             )}
+            {sideways && showPad ? <PanelGrip place={panelPlace} onMove={setPanelPlace} /> : null}
             {editing ? (
               <>
-                {sideways ? (
-                  <button
-                    className="iconButton"
-                    type="button"
-                    aria-label="Move this panel up or down"
-                    onClick={() => setPanelLow(!panelLow)}
-                  >
-                    <ArrowUpDown size={16} aria-hidden="true" />
-                  </button>
-                ) : null}
                 <button className="button secondary" type="button" onClick={stopEditing} disabled={saving}>
                   <X size={16} aria-hidden="true" />
                   Cancel
@@ -503,8 +555,9 @@ export function GameboyPad({ frameRef, streamUrl, onExit }: GameboyPadProps) {
 
       {showPad ? (
         <div
-          ref={padRef}
+          ref={claimTouches}
           className={paused ? 'gamePad paused' : 'gamePad'}
+          style={{ '--pad-opacity': `${profile?.opacity ?? 40}%` } as CSSProperties}
           onPointerDown={padDown}
           onPointerMove={(event) => pad.move(event.pointerId, event.clientX, event.clientY, event.timeStamp)}
           onPointerUp={(event) => pad.up(event.pointerId, event.timeStamp)}

@@ -9,7 +9,9 @@ saved as named profiles.
 
 User request, 2026-12-17: Moonlight's own touch controls are fine for ordinary
 tasks but too clunky for games. After trying 1.3.0 the same day: put the buttons
-over the stream, as in Remote Play, to see more of it (1.4.0).
+over the stream, as in Remote Play, to see more of it (1.4.0). Then: the settings
+bar covered the top-corner buttons while editing, and the buttons needed an
+opacity slider (1.5.0).
 
 ## Existing-state check
 
@@ -47,6 +49,11 @@ game-controller device, macros, and the deprecated TUI.
   keeps its distance to the nearest side. Editing changes only the current one.
 - The pad covers Moonlight's side menu, so opening the dashboard's own menu
   pauses the pad.
+- Sideways, the settings bar is dragged by its Move handle. Its place is in
+  percent of the free space around it, so it stays on screen when it changes
+  size or the phone turns. It is kept until Gameboy mode ends.
+- `opacity` (10-100, default 40) belongs to the profile. The letters and edges
+  fade later than the fill, so faint buttons stay readable.
 - The pad calls `preventDefault` on `touchstart`; otherwise Chrome takes a flick
   for a fling and swallows the next tap.
 - Profiles are in `gamepad.json` in the backend data volume, not in the
@@ -61,7 +68,8 @@ game-controller device, macros, and the deprecated TUI.
 - [x] Buttons can be added, moved, resized, and removed; profiles can be created, renamed, switched, and deleted, and survive a reload
 - [x] Portrait and landscape phone layouts fit without overflow
 - [x] Sideways, the pad lies over a full-screen stream, and layouts saved upright carry over without overlaps
-- [ ] User plays a game with it on a real phone (1.3.0 tried and liked; 1.4.0 still to confirm)
+- [x] Sideways, the settings bar can be dragged off any button, and each profile has its own button opacity
+- [ ] User plays a game with it on a real phone (1.3.0 and 1.4.0 tried and liked; 1.5.0 still to confirm)
 
 ## Verification
 
@@ -79,5 +87,11 @@ game-controller device, macros, and the deprecated TUI.
   layout: stream and pad fill 800x360, no overlaps at 800x360, 915x412, 740x340,
   and 667x375, landscape lock requested, key held while aiming on the picture,
   menu, Moonlight's own menu, editing, and saving right after a fast flick.
+- 2026-12-17 (1.5.0): backend tests 97 OK (2 skipped), frontend 23 OK. Headless
+  Chromium with touch events, the built page, and a fake API and stream page, at
+  800x360, 915x412, 667x375, 667x320, 390x780, 360x640, and 320x568: the bar
+  follows the finger and stays on screen, every button can be reached, a
+  top-corner button can be dragged, Save works right after a flick of the bar,
+  opacity is previewed, saved for one profile only, and dropped by Cancel.
 - Not tested: a real Sunshine stream, a real phone, and iPhone Safari (which has
   no fullscreen for pages, so its bars stay visible).

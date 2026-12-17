@@ -300,6 +300,8 @@ export type GamepadProfile = {
   id: string;
   name: string;
   sensitivity: number;
+  // How solid the buttons are, 10-100.
+  opacity: number;
   buttons: GamepadButton[];
 };
 

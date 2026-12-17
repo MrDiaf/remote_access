@@ -38,6 +38,11 @@ class GamepadTest(unittest.TestCase):
         self.assertIsNone(old.wide)
         self.assertEqual((placed.x, placed.wide.x, placed.wide.y), (10, 5, 50))
 
+    def test_layouts_saved_before_opacity_get_the_default(self):
+        self.assertEqual(GamepadProfiles.model_validate(profiles()).profiles[0].opacity, 40)
+        gamepad.save(GamepadProfiles.model_validate(profiles(opacity=75)))
+        self.assertEqual(gamepad.load().profiles[0].opacity, 75)
+
     def test_unreadable_file_is_kept(self):
         self.store.parent.mkdir()
         self.store.write_text("{broken")
@@ -50,6 +55,8 @@ class GamepadTest(unittest.TestCase):
             {"profiles": profiles()["profiles"] * 2},
             profiles(name="   "),
             profiles(sensitivity=100),
+            profiles(opacity=0),
+            profiles(opacity=101),
             profiles(buttons=[{"code": "Key Q<", "x": 1, "y": 1}]),
             profiles(buttons=[{"code": "KeyQ", "x": 101, "y": 1}]),
             profiles(buttons=[{"code": "KeyQ", "x": 1, "y": 1, "wide": {"x": 1, "y": -1}}]),

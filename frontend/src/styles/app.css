@@ -65,10 +65,10 @@
   --image-badge-text: #fff;
   --image-badge-bg: rgba(0, 0, 0, 0.82);
   --favicon-tile: #fff;
-  /* See-through, on top of a game's picture. */
+  /* On top of a game's picture. The rules make them see-through, by the user's opacity slider. */
   --pad-button-text: #fff;
-  --pad-button-bg: rgba(40, 40, 40, 0.42);
-  --pad-button-line: rgba(255, 255, 255, 0.5);
+  --pad-button-bg: #282828;
+  --pad-button-line: #fff;
   /* Chart series, categorical slots 1-4 (validated as a set on #181c21 and #161616). */
   --series-1: #3987e5;
   --series-2: #d95926;
@@ -2150,6 +2150,10 @@ button.usageRow:hover:not(:disabled) {
   min-width: 0;
 }
 
+.padGrip {
+  touch-action: none;
+}
+
 .padNote {
   flex-basis: 100%;
   color: var(--muted);
@@ -2173,9 +2177,10 @@ button.usageRow:hover:not(:disabled) {
   transform: translate(-50%, -50%);
   padding: 2px;
   overflow: hidden;
-  color: var(--pad-button-text);
-  background: var(--pad-button-bg);
-  border: 2px solid var(--pad-button-line);
+  /* --pad-opacity is the profile's slider. Letters and edges fade later than the fill. */
+  color: color-mix(in srgb, var(--pad-button-text) min(100%, var(--pad-opacity) * 2.5), transparent);
+  background: color-mix(in srgb, var(--pad-button-bg) var(--pad-opacity), transparent);
+  border: 2px solid color-mix(in srgb, var(--pad-button-line) min(100%, var(--pad-opacity) * 1.25), transparent);
   border-radius: 50%;
   font-size: min(0.85rem, 3.6cqh, 3.8cqw);
   font-weight: 800;
@@ -2234,7 +2239,9 @@ button.usageRow:hover:not(:disabled) {
   color: var(--muted);
 }
 
-.padSpeed {
+.padSlider {
+  flex: 1;
+  min-width: 0;
   display: flex;
   align-items: center;
   gap: 10px;
@@ -2243,7 +2250,7 @@ button.usageRow:hover:not(:disabled) {
   white-space: nowrap;
 }
 
-.padSpeed input {
+.padSlider input {
   min-height: 32px;
   padding: 0;
   accent-color: var(--primary);
@@ -2275,32 +2282,28 @@ button.usageRow:hover:not(:disabled) {
     left: 50%;
     z-index: 3;
     color: var(--pad-button-text);
-    background: var(--pad-button-bg);
+    background: color-mix(in srgb, var(--pad-button-bg) 42%, transparent);
     border-color: transparent;
     transform: translateX(-50%);
   }
 
   .desktopStage.gameboy:has(.gamePad) .padControls {
+    /* --panel-x and -y run from 0 to 100, from one edge of the screen to the other. */
     position: absolute;
-    top: 4px;
-    left: 50%;
+    top: calc(4px + (100% - 8px) * var(--panel-y) / 100);
+    left: calc(4px + (100% - 8px) * var(--panel-x) / 100);
     z-index: 4;
     display: block;
-    width: min(420px, calc(100% - 16px));
+    width: min(500px, calc(100% - 16px));
     overflow: hidden;
     border: 1px solid var(--line-strong);
     border-radius: 8px;
     box-shadow: var(--shadow-soft);
-    transform: translateX(-50%);
+    transform: translate(calc(var(--panel-x) * -1%), calc(var(--panel-y) * -1%));
   }
 
   .desktopStage.gameboy:has(.gamePad) .padControls:has(.padEditor) {
     width: min(660px, calc(100% - 16px));
-  }
-
-  .desktopStage.gameboy .padControls.low {
-    top: auto;
-    bottom: 4px;
   }
 
   .padControls .padBar {

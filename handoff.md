@@ -152,7 +152,9 @@ the phone is sideways; upright, it is below the stream. Profiles are in `gamepad
 backend data volume (`GET`/`PUT /api/gamepad`). It calls Moonlight-Web's
 internal input object through the same-origin frame, so recheck
 `frontend/src/gamepad.ts` whenever the pinned `moonlight-web` image changes.
-The user tried 1.3.0 and liked it; 1.4.0 is unconfirmed on the phone (Android).
+1.5.0 added a draggable settings bar and a per-profile button opacity, because
+the bar blocked the top-corner buttons. The user tried 1.3.0 and 1.4.0 on the phone
+(Android) and liked them; 1.5.0 is unconfirmed.
 
 The next unfinished areas are:
 

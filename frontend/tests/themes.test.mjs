@@ -61,8 +61,8 @@ for (const theme of themes.filter((item) => isCurrent(item) && item.id !== NEUTR
 
 test('every token the base uses is defined', () => {
   const used = [...appCss.matchAll(/var\((--[\w-]+)\)/g)].map((match) => match[1]);
-  // HubPage sets this one on each card.
-  const inline = new Set(['--thumb-hue']);
+  // HubPage sets the first on each card, GameboyPad the others from the user's layout.
+  const inline = new Set(['--thumb-hue', '--pad-opacity', '--panel-x', '--panel-y']);
   const missing = used.filter((token) => !baseTokens.has(token) && !inline.has(token));
   assert.deepEqual([...new Set(missing)], []);
 });

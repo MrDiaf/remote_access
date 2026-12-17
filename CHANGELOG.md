@@ -3,6 +3,20 @@
 The version lives in `VERSION`. The dashboard header and `GET /api/health`
 show the running version.
 
+## 1.5.0 — 2026-12-17
+
+### Added
+
+- **Gameboy mode, button opacity:** a slider under **Edit** sets how see-through
+  the buttons are, from barely visible to solid. Each profile keeps its own.
+  Saved profiles start at about the look they had.
+
+### Changed
+
+- **Gameboy mode, sideways:** the settings bar can be dragged anywhere with its
+  **Move** handle, so it no longer blocks the buttons in the top corners. This
+  replaces the small up/down button.
+
 ## 1.4.0 — 2026-12-17
 
 ### Changed

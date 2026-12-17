@@ -395,6 +395,8 @@ class GamepadProfile(BaseModel):
     name: str = Field(min_length=1, max_length=40)
     # Server pixels the cursor moves per pixel of finger movement.
     sensitivity: float = Field(default=2.5, ge=0.5, le=8)
+    # How solid the buttons are, in percent.
+    opacity: int = Field(default=40, ge=10, le=100)
     buttons: list[GamepadButton] = Field(default=[], max_length=60)
 
 

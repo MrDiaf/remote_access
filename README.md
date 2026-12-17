@@ -436,10 +436,10 @@ the pad below it.
   and move with another finger.
 - A button stays pressed for as long as you touch it, so holding W and Shift
   while aiming works.
-- **Edit** adds, moves, resizes, and removes buttons, sets the cursor speed,
-  and creates, renames, or deletes profiles. Nothing changes until **Save**.
+- **Edit** adds, moves, resizes, and removes buttons, sets the cursor speed and
+  how see-through the buttons are, and creates, renames, or deletes profiles. Nothing changes until **Save**.
   Pick a profile from the list next to it. Upright and sideways are arranged
-  separately.
+  separately. Sideways, drag **Move** when the bar covers a button.
 - Sideways, the menu button at the top holds Edit, the profiles, and Exit. While
   it is open the pad is paused, so you can reach Moonlight's own menu (the arrow
   on the left), for example for the phone keyboard. When the edit panel covers a
