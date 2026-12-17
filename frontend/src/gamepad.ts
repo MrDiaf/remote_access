@@ -1,0 +1,186 @@
+// Gameboy mode's input rules, without React, so `make test` can import this file in Node.
+
+/*
+ * The part of Moonlight-Web's StreamInput (static/stream/input.js, v2.10.0) the
+ * pad uses. It is not a public API: check it again when the image is updated.
+ */
+export type StreamInput = {
+  connected?: boolean;
+  onKeyDown(event: KeyLike): void;
+  onKeyUp(event: KeyLike): void;
+  sendMouseMove(x: number, y: number): void;
+  sendMouseButton(isDown: boolean, button: number): void;
+  sendAccumulatedScroll(x: number, y: number): void;
+  getConfig(): { mouseScrollMode?: string };
+};
+
+type KeyLike = { code: string; key: string; shiftKey: boolean; ctrlKey: boolean; altKey: boolean; metaKey: boolean };
+
+type KeyGroup = { name: string; keys: Array<[code: string, label: string]> };
+
+const each = (prefix: string, names: string): Array<[string, string]> =>
+  [...names].map((name) => [prefix + name, name]);
+
+// Codes are positions on a US keyboard, so symbols follow the server's layout.
+export const keyGroups: KeyGroup[] = [
+  { name: 'Mouse', keys: [['MouseLeft', 'Left click'], ['MouseRight', 'Right click'], ['MouseMiddle', 'Middle click']] },
+  { name: 'Letters', keys: each('Key', 'ABCDEFGHIJKLMNOPQRSTUVWXYZ') },
+  { name: 'Numbers', keys: each('Digit', '1234567890') },
+  {
+    name: 'Special keys',
+    keys: [
+      ['Escape', 'Esc'], ['Tab', 'Tab'], ['Space', 'Space'], ['Enter', 'Enter'], ['Backspace', '⌫'],
+      ['ShiftLeft', 'Shift'], ['ControlLeft', 'Ctrl'], ['AltLeft', 'Alt'], ['AltRight', 'AltGr'], ['MetaLeft', 'Super'],
+      ['CapsLock', 'Caps'], ['Delete', 'Del'], ['Insert', 'Ins'], ['Home', 'Home'], ['End', 'End'],
+      ['PageUp', 'PgUp'], ['PageDown', 'PgDn'], ['PrintScreen', 'PrtSc']
+    ]
+  },
+  { name: 'Arrows', keys: [['ArrowUp', '↑'], ['ArrowDown', '↓'], ['ArrowLeft', '←'], ['ArrowRight', '→']] },
+  { name: 'Function keys', keys: Array.from({ length: 12 }, (_, i): [string, string] => [`F${i + 1}`, `F${i + 1}`]) },
+  {
+    name: 'Symbols (US positions)',
+    keys: [
+      ['Backquote', '`'], ['Minus', '-'], ['Equal', '='], ['BracketLeft', '['], ['BracketRight', ']'], ['Backslash', '\\'],
+      ['Semicolon', ';'], ['Quote', "'"], ['Comma', ','], ['Period', '.'], ['Slash', '/']
+    ]
+  }
+];
+
+const labels = new Map(keyGroups.flatMap((group) => group.keys));
+export const keyLabel = (code: string) => labels.get(code) ?? code;
+
+const MOUSE_BUTTONS: Record<string, number> = { MouseLeft: 1, MouseMiddle: 2, MouseRight: 3 };
+
+/** Holds keys and mouse buttons down for as long as a finger is on them. */
+export class HeldKeys {
+  private held = new Map<string | number, string>();
+  private getInput: () => StreamInput | null;
+
+  constructor(getInput: () => StreamInput | null) {
+    this.getInput = getInput;
+  }
+
+  press(finger: string | number, code: string) {
+    const alreadyDown = this.isDown(code);
+    this.held.set(finger, code);
+    if (!alreadyDown) this.send(true, code);
+  }
+
+  release(finger: string | number) {
+    const code = this.held.get(finger);
+    if (code === undefined) return;
+    this.held.delete(finger);
+    // Another finger can still be on a second button for the same key.
+    if (!this.isDown(code)) this.send(false, code);
+  }
+
+  releaseAll() {
+    for (const finger of [...this.held.keys()]) this.release(finger);
+  }
+
+  private isDown(code: string) {
+    return [...this.held.values()].includes(code);
+  }
+
+  private send(isDown: boolean, code: string) {
+    const input = this.getInput();
+    if (!input) return;
+    const mouseButton = MOUSE_BUTTONS[code];
+    if (mouseButton) {
+      input.sendMouseButton(isDown, mouseButton);
+      return;
+    }
+    const down = (name: string) => this.isDown(`${name}Left`) || this.isDown(`${name}Right`);
+    const event = {
+      code,
+      key: '',
+      shiftKey: down('Shift'),
+      ctrlKey: down('Control'),
+      altKey: down('Alt'),
+      metaKey: down('Meta')
+    };
+    if (isDown) input.onKeyDown(event);
+    else input.onKeyUp(event);
+  }
+}
+
+// Longer or further than this is a movement, not a tap.
+const TAP_MS = 200;
+const TAP_DISTANCE = 6;
+// Games read input once per frame, so a tap has to last longer than one.
+const CLICK_MS = 50;
+// Same finger-to-wheel ratio as Moonlight-Web's own touch mode.
+const HIGH_RES_SCROLL = 10;
+
+/**
+ * One finger moves the cursor, a tap clicks left, a two-finger tap clicks
+ * right, and two fingers scroll. Moonlight's long-press drag is left out on
+ * purpose: in a game a resting thumb that starts moving would fire.
+ */
+export class Touchpad {
+  sensitivity = 2.5;
+  private fingers = new Map<number, { x: number; y: number }>();
+  private started = 0;
+  private maxFingers = 0;
+  private moving = false;
+  // Cursor movement is sent in whole pixels; the rest is kept, so slow aiming works.
+  private restX = 0;
+  private restY = 0;
+  private getInput: () => StreamInput | null;
+  private keys: HeldKeys;
+
+  constructor(getInput: () => StreamInput | null, keys: HeldKeys) {
+    this.getInput = getInput;
+    this.keys = keys;
+  }
+
+  down(finger: number, x: number, y: number, time: number) {
+    if (this.fingers.size === 0) {
+      this.started = time;
+      this.maxFingers = 0;
+      this.moving = false;
+      this.restX = 0;
+      this.restY = 0;
+    }
+    this.fingers.set(finger, { x, y });
+    this.maxFingers = Math.max(this.maxFingers, this.fingers.size);
+  }
+
+  move(finger: number, x: number, y: number, time: number) {
+    const last = this.fingers.get(finger);
+    if (!last) return;
+    const dx = x - last.x;
+    const dy = y - last.y;
+    // Wait while it can still be a tap. `last` is not updated, so nothing is lost.
+    if (!this.moving && time - this.started < TAP_MS && Math.hypot(dx, dy) < TAP_DISTANCE) return;
+    this.moving = true;
+    this.fingers.set(finger, { x, y });
+
+    const input = this.getInput();
+    if (!input) return;
+    if (this.fingers.size === 1) {
+      this.restX += dx * this.sensitivity;
+      this.restY += dy * this.sensitivity;
+      const wholeX = Math.trunc(this.restX);
+      const wholeY = Math.trunc(this.restY);
+      this.restX -= wholeX;
+      this.restY -= wholeY;
+      if (wholeX || wholeY) input.sendMouseMove(wholeX, wholeY);
+    } else {
+      const speed = input.getConfig().mouseScrollMode === 'normal' ? 1 : HIGH_RES_SCROLL;
+      const share = speed / this.fingers.size;
+      input.sendAccumulatedScroll(-dx * share, dy * share);
+    }
+  }
+
+  up(finger: number, time: number) {
+    if (!this.fingers.delete(finger) || this.fingers.size > 0) return;
+    if (this.moving || time - this.started >= TAP_MS || this.maxFingers > 2) return;
+    this.keys.press('tap', this.maxFingers === 2 ? 'MouseRight' : 'MouseLeft');
+    setTimeout(() => this.keys.release('tap'), CLICK_MS);
+  }
+
+  cancel() {
+    this.fingers.clear();
+  }
+}

@@ -1,0 +1,123 @@
+import assert from 'node:assert/strict';
+import { beforeEach, test } from 'node:test';
+
+import { HeldKeys, Touchpad, keyGroups, keyLabel } from '../src/gamepad.ts';
+
+let sent;
+let keys;
+let pad;
+
+beforeEach(() => {
+  sent = [];
+  const modifiers = (event) =>
+    ['shiftKey', 'ctrlKey', 'altKey', 'metaKey'].filter((name) => event[name]).join('+');
+  const input = {
+    onKeyDown: (event) => sent.push(['down', event.code, modifiers(event)]),
+    onKeyUp: (event) => sent.push(['up', event.code, modifiers(event)]),
+    sendMouseMove: (x, y) => sent.push(['move', x, y]),
+    sendMouseButton: (isDown, button) => sent.push(['mouse', isDown, button]),
+    sendAccumulatedScroll: (x, y) => sent.push(['scroll', x, y]),
+    getConfig: () => ({ mouseScrollMode: 'highres' })
+  };
+  keys = new HeldKeys(() => input);
+  pad = new Touchpad(() => input, keys);
+  pad.sensitivity = 2;
+});
+
+const afterClick = () => new Promise((resolve) => setTimeout(resolve, 80));
+
+test('a held key stays down until its finger lifts, and modifiers apply to other keys', () => {
+  keys.press(1, 'ShiftLeft');
+  keys.press(2, 'KeyW');
+  keys.release(1);
+  keys.release(2);
+  assert.deepEqual(sent, [
+    ['down', 'ShiftLeft', 'shiftKey'],
+    ['down', 'KeyW', 'shiftKey'],
+    ['up', 'ShiftLeft', ''],
+    ['up', 'KeyW', '']
+  ]);
+});
+
+test('two buttons for one key send one press and one release', () => {
+  keys.press(1, 'KeyQ');
+  keys.press(2, 'KeyQ');
+  keys.release(1);
+  keys.release(2);
+  assert.deepEqual(sent.map(([kind]) => kind), ['down', 'up']);
+});
+
+test('releaseAll lifts keys and mouse buttons', () => {
+  keys.press(1, 'KeyW');
+  keys.press(2, 'MouseRight');
+  keys.releaseAll();
+  assert.deepEqual(sent.slice(2), [['up', 'KeyW', ''], ['mouse', false, 3]]);
+});
+
+test('one finger moves the cursor and never clicks afterwards', async () => {
+  pad.down(1, 0, 0, 0);
+  pad.move(1, 10, -5, 20);
+  pad.up(1, 60);
+  await afterClick();
+  assert.deepEqual(sent, [['move', 20, -10]]);
+});
+
+test('slow movement adds up instead of being rounded away', () => {
+  pad.sensitivity = 0.5;
+  pad.down(1, 0, 0, 0);
+  for (let step = 1; step <= 8; step += 1) pad.move(1, step, 0, 300 + step);
+  assert.equal(sent.reduce((sum, [, x]) => sum + x, 0), 4);
+});
+
+test('resting and then moving moves the cursor without pressing a button', () => {
+  pad.down(1, 0, 0, 0);
+  pad.move(1, 3, 0, 900);
+  assert.deepEqual(sent, [['move', 6, 0]]);
+});
+
+test('a tap clicks left and a two-finger tap clicks right', async () => {
+  pad.down(1, 0, 0, 0);
+  pad.move(1, 2, 2, 20);
+  pad.up(1, 80);
+  await afterClick();
+  pad.down(1, 0, 0, 1000);
+  pad.down(2, 50, 0, 1020);
+  pad.up(1, 1080);
+  pad.up(2, 1090);
+  await afterClick();
+  assert.deepEqual(sent, [['mouse', true, 1], ['mouse', false, 1], ['mouse', true, 3], ['mouse', false, 3]]);
+});
+
+test('a tap does not let go of a held Left click button', async () => {
+  keys.press(9, 'MouseLeft');
+  pad.down(1, 0, 0, 0);
+  pad.up(1, 50);
+  await afterClick();
+  assert.deepEqual(sent, [['mouse', true, 1]]);
+});
+
+test('two fingers scroll in the direction Moonlight does', () => {
+  pad.down(1, 0, 0, 0);
+  pad.down(2, 50, 0, 10);
+  pad.move(1, 0, 10, 30);
+  pad.move(2, 50, 10, 30);
+  assert.deepEqual(sent.map(([kind, , y]) => [kind, y]), [['scroll', 50], ['scroll', 50]]);
+});
+
+test('nothing breaks while no stream is connected', () => {
+  const idleKeys = new HeldKeys(() => null);
+  const idlePad = new Touchpad(() => null, idleKeys);
+  idleKeys.press(1, 'KeyQ');
+  idleKeys.release(1);
+  idlePad.down(1, 0, 0, 0);
+  idlePad.move(1, 30, 0, 20);
+  idlePad.up(1, 40);
+});
+
+test('every offered key is unique and fits what the backend accepts', () => {
+  const codes = keyGroups.flatMap((group) => group.keys.map(([code]) => code));
+  assert.equal(new Set(codes).size, codes.length);
+  assert.ok(codes.every((code) => /^[A-Za-z0-9]{1,32}$/.test(code)));
+  assert.equal(keyLabel('KeyQ'), 'Q');
+  assert.equal(keyLabel('Escape'), 'Esc');
+});

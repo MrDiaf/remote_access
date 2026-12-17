@@ -287,6 +287,20 @@ export class ApiError extends Error {
   }
 }
 
+export type GamepadButton = {
+  code: string;
+  x: number;
+  y: number;
+  size: 's' | 'm' | 'l';
+};
+
+export type GamepadProfile = {
+  id: string;
+  name: string;
+  sensitivity: number;
+  buttons: GamepadButton[];
+};
+
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   const response = await fetch(path, {
     credentials: 'include',
@@ -349,6 +363,9 @@ export const api = {
     request<RemoteInputApplyResult>('/api/remote/input/apply', {
       method: 'POST'
     }),
+  gamepad: () => request<{ profiles: GamepadProfile[] }>('/api/gamepad'),
+  saveGamepad: (profiles: GamepadProfile[]) =>
+    request<{ profiles: GamepadProfile[] }>('/api/gamepad', { method: 'PUT', body: JSON.stringify({ profiles }) }),
   actions: () => request<ActionSummary[]>('/api/actions'),
   runAction: (id: string, confirmed: boolean) =>
     request<ActionRunResult>(`/api/actions/${encodeURIComponent(id)}/run`, {

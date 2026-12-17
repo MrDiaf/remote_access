@@ -3,6 +3,21 @@
 The version lives in `VERSION`. The dashboard header and `GET /api/health`
 show the running version.
 
+## 1.3.0 — 2026-12-17
+
+### Added
+
+- **Gameboy mode** (phones, Remote Desktop page with Moonlight): the stream
+  moves to the top of the screen and a pad fills the rest. The pad is a
+  touchpad (move, tap to click, two-finger tap for right click, two fingers to
+  scroll) with your own buttons on it: letters, numbers, Esc, Tab, Shift, F-keys,
+  arrows, symbols, and mouse buttons. A button is held for as long as you touch
+  it, also together with others and while the cursor moves.
+- **Button profiles:** add, drag, resize, and remove buttons, set the cursor
+  speed, and keep several named profiles ("Game" and "Desktop" to start with).
+  They are saved on the server, so every phone and address sees the same ones
+  (`GET`/`PUT /api/gamepad`).
+
 ## 1.2.0 — 2026-12-13
 
 ### Changed

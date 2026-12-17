@@ -1,6 +1,6 @@
 # Agent Handoff
 
-Last refreshed: 2026-11-02
+Last refreshed: 2026-12-17
 
 ## Why This File Exists
 
@@ -144,6 +144,14 @@ the Makefile exports it as `APP_VERSION`, the backend reports it in
 `/api/health`, and the header shows it. Record every release in
 `CHANGELOG.md`, bump `VERSION` (and `frontend/package.json`) with it, and end
 the work with a ready-to-copy commit message for the user.
+
+Added on 2026-12-17 (1.3.0, milestone 12): Gameboy mode, a phone layout of the
+Remote Desktop page with the Moonlight stream on top and a touchpad with
+user-placed key and mouse buttons below. Profiles are in `gamepad.json` in the
+backend data volume (`GET`/`PUT /api/gamepad`). It calls Moonlight-Web's
+internal input object through the same-origin frame, so recheck
+`frontend/src/gamepad.ts` whenever the pinned `moonlight-web` image changes.
+Unconfirmed on a real phone.
 
 The next unfinished areas are:
 

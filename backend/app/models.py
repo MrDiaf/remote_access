@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from typing import Any, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
 class LinkConfig(BaseModel):
@@ -371,3 +371,33 @@ class AppStatus(BaseModel):
     # Containers an action could not handle, e.g. a stale one whose Docker
     # network was deleted. The rest of the app was still started/stopped.
     problems: list[str] = []
+
+
+class GamepadButton(BaseModel):
+    # A KeyboardEvent.code such as KeyQ, or MouseLeft, MouseMiddle, MouseRight.
+    code: str = Field(pattern=r"^[A-Za-z0-9]{1,32}$")
+    # Center of the button, in percent of the pad.
+    x: float = Field(ge=0, le=100)
+    y: float = Field(ge=0, le=100)
+    size: Literal["s", "m", "l"] = "m"
+
+
+class GamepadProfile(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+
+    id: str = Field(pattern=r"^[a-z0-9-]{1,40}$")
+    name: str = Field(min_length=1, max_length=40)
+    # Server pixels the cursor moves per pixel of finger movement.
+    sensitivity: float = Field(default=2.5, ge=0.5, le=8)
+    buttons: list[GamepadButton] = Field(default=[], max_length=60)
+
+
+class GamepadProfiles(BaseModel):
+    profiles: list[GamepadProfile] = Field(min_length=1, max_length=30)
+
+    @field_validator("profiles")
+    @classmethod
+    def unique_ids(cls, profiles: list[GamepadProfile]) -> list[GamepadProfile]:
+        if len({profile.id for profile in profiles}) != len(profiles):
+            raise ValueError("Two profiles have the same id")
+        return profiles

@@ -1,7 +1,8 @@
-import { CheckSquare, ExternalLink, Keyboard, Maximize2, Minimize2, Monitor, MousePointer2, RefreshCw } from 'lucide-react';
+import { CheckSquare, ExternalLink, Gamepad2, Keyboard, Maximize2, Minimize2, Monitor, MousePointer2, RefreshCw } from 'lucide-react';
 import { type FormEvent, useEffect, useMemo, useRef, useState } from 'react';
 
 import { ApiError, api, type DashboardSettings, type RemoteDesktopStatus } from '../api/client';
+import { GameboyPad } from '../components/GameboyPad';
 import { StatusBadge } from '../components/StatusBadge';
 import {
   captureReleaseOptions,
@@ -119,6 +120,7 @@ export function RemoteAccessPage({ settings }: RemoteAccessPageProps) {
   const [guacamoleFrameKey, setGuacamoleFrameKey] = useState(0);
   const [guacamoleFrameBlank, setGuacamoleFrameBlank] = useState(false);
   const [viewer, setViewer] = useState<Viewer>(readViewer);
+  const [gameboy, setGameboy] = useState(false);
 
   function chooseViewer(next: Viewer) {
     setViewer(next);
@@ -272,6 +274,21 @@ export function RemoteAccessPage({ settings }: RemoteAccessPageProps) {
     }
   }
 
+  async function enterGameboyMode() {
+    setGameboy(true);
+    try {
+      // Hides the browser's bars where the phone allows it (not on iPhone).
+      await desktopStageRef.current?.requestFullscreen?.();
+    } catch {
+      // The pad already covers the page.
+    }
+  }
+
+  function exitGameboyMode() {
+    setGameboy(false);
+    if (document.fullscreenElement) void document.exitFullscreen();
+  }
+
   function toggleFocusMode() {
     if (focusMode) {
       void releaseFocusMode();
@@ -371,7 +388,7 @@ export function RemoteAccessPage({ settings }: RemoteAccessPageProps) {
 
   return (
     <div className={mobileKeyboardActive ? 'page remotePage mobileKeyboardOpen' : 'page remotePage'}>
-      <section className="desktopStage" ref={desktopStageRef}>
+      <section className={gameboy ? 'desktopStage gameboy' : 'desktopStage'} ref={desktopStageRef}>
         <div className="desktopStageHeader">
           <div>
             <h1>Remote Desktop</h1>
@@ -386,6 +403,12 @@ export function RemoteAccessPage({ settings }: RemoteAccessPageProps) {
             </p>
           </div>
           <div className="desktopStageActions">
+            {viewer === 'moonlight' && hasTouchInput() ? (
+              <button className="button primary" type="button" onClick={enterGameboyMode}>
+                <Gamepad2 size={18} aria-hidden="true" />
+                Gameboy mode
+              </button>
+            ) : null}
             <button className="button secondary" type="button" onClick={loadStatus} disabled={busy}>
               <RefreshCw size={16} aria-hidden="true" />
               Refresh
@@ -490,6 +513,7 @@ export function RemoteAccessPage({ settings }: RemoteAccessPageProps) {
             />
           )}
         </div>
+        {gameboy ? <GameboyPad frameRef={remoteFrameRef} streamUrl={STREAM_URL} onExit={exitGameboyMode} /> : null}
       </section>
 
       <section className="panel">

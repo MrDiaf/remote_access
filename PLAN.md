@@ -133,6 +133,17 @@ Status: implemented; waiting for confirmation on the real server.
 - [ ] After a reboot and `make up`, the GPU popup lists the apps using the GPU
 - [ ] User confirms the popups on the live stack
 
+## Milestone 12 — Gameboy mode (`guidelines/milestones/12-gameboy-mode.md`)
+
+Status: implemented; waiting for confirmation on the real server.
+
+- [x] `make test` covers profile storage and validation, key and modifier handling, and the touchpad rules
+- [x] The pad drives the pinned Moonlight-Web input code: keys, held modifiers, mouse buttons, cursor, scroll
+- [x] A stream opened in Gameboy mode stays in the frame
+- [x] Buttons can be added, moved, resized, and removed; profiles can be created, renamed, switched, and deleted, and survive a reload
+- [x] Portrait and landscape phone layouts fit without overflow
+- [ ] User plays a game with it on a real phone
+
 ## Backlog (no milestone file yet)
 
 These are described in `handoff.md` under "Known Unfinished Work". Write a

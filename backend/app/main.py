@@ -17,7 +17,7 @@ from .config import (
 from .disk_usage import scan as scan_disk_usage
 from .docker_control import container_apps, control_app, control_container, find_app, list_apps, list_containers
 from .guacamole_input import apply_guacamole_input_settings
-from . import hub, network_monitor
+from . import gamepad, hub, network_monitor
 from .models import (
     AppStatus,
     ActionRunRequest,
@@ -27,6 +27,7 @@ from .models import (
     DashboardSettingsUpdate,
     DiskUsageResult,
     DockerContainerInfo,
+    GamepadProfiles,
     HealthResponse,
     HubSiteCreate,
     HubSiteUpdate,
@@ -195,6 +196,16 @@ def remote_status() -> RemoteDesktopStatus:
 def apply_remote_input() -> RemoteInputApplyResult:
     settings = load_dashboard_settings()
     return apply_guacamole_input_settings(settings.remote_input)
+
+
+@app.get("/api/gamepad", response_model=GamepadProfiles)
+def gamepad_profiles() -> GamepadProfiles:
+    return gamepad.load()
+
+
+@app.put("/api/gamepad", response_model=GamepadProfiles)
+def save_gamepad_profiles(profiles: GamepadProfiles) -> GamepadProfiles:
+    return gamepad.save(profiles)
 
 
 @app.get("/api/actions", response_model=list[ActionSummary])

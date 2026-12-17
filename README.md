@@ -422,6 +422,26 @@ window to switch to the older RDP path; the page remembers your choice in
 that browser. **Low-latency stream (beta)** opens Moonlight in its own tab,
 and **Open Guacamole** does the same for Guacamole. `make up` starts both.
 
+### Gameboy Mode (Phone)
+
+For games, where Moonlight's own touch controls are too clunky. On a phone,
+open **Remote Desktop**, press **Gameboy mode**, and open your desktop in the
+window as usual. The stream moves to the top and the rest of the screen becomes
+a touchpad with your own buttons on it:
+
+- One finger moves the cursor, a tap is a left click, a two-finger tap is a
+  right click, and two fingers scroll. To drag, hold the **Left click** button
+  and move with another finger.
+- A button stays pressed for as long as you touch it, so holding W and Shift
+  while aiming works.
+- **Edit** adds, moves, resizes, and removes buttons, sets the cursor speed,
+  and creates, renames, or deletes profiles. Nothing changes until **Save**.
+  Pick a profile from the list next to it.
+
+Profiles are saved on the server and shared by all your devices. If two devices
+edit at the same time, the last save wins. Streams opened in their own tab
+("Low-latency stream") do not have the pad.
+
 Use **GNOME Remote Desktop over RDP** to control the actual logged-in Ubuntu
 desktop. Use xrdp/XFCE only if you want a separate management session (see
 [Separate xrdp/XFCE Session](#separate-xrdpxfce-session)).
