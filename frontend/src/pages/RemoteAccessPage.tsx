@@ -279,8 +279,11 @@ export function RemoteAccessPage({ settings }: RemoteAccessPageProps) {
     try {
       // Hides the browser's bars where the phone allows it (not on iPhone).
       await desktopStageRef.current?.requestFullscreen?.();
+      // Sideways shows the stream on the whole screen. It unlocks with fullscreen.
+      const orientation = screen.orientation as ScreenOrientation & { lock?: (to: string) => Promise<void> };
+      await orientation.lock?.('landscape');
     } catch {
-      // The pad already covers the page.
+      // The pad already covers the page, and works upright too.
     }
   }
 

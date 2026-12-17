@@ -3,6 +3,23 @@
 The version lives in `VERSION`. The dashboard header and `GET /api/health`
 show the running version.
 
+## 1.4.0 — 2026-12-17
+
+### Changed
+
+- **Gameboy mode, sideways:** the stream fills the whole screen with
+  see-through buttons over it, like Remote Play, and the whole picture is the
+  touchpad. Android phones turn sideways by themselves; iPhones show a hint.
+  The bar is folded into a small menu button at the top. While that menu is
+  open, touches go to Moonlight, so its own side menu works.
+- Each button has its own place upright and sideways. Saved layouts carry over:
+  until a button is moved sideways, it keeps its distance to the nearest side.
+- Upright, the stream stays on top with the pad below it.
+
+### Fixed
+
+- A quick flick on the pad made Chrome ignore the next tap, for example on Save.
+
 ## 1.3.0 — 2026-12-17
 
 ### Added

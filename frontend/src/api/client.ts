@@ -292,6 +292,8 @@ export type GamepadButton = {
   x: number;
   y: number;
   size: 's' | 'm' | 'l';
+  // Place with the phone sideways; see placeOf in gamepad.ts.
+  wide?: { x: number; y: number } | null;
 };
 
 export type GamepadProfile = {

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { beforeEach, test } from 'node:test';
 
-import { HeldKeys, Touchpad, keyGroups, keyLabel } from '../src/gamepad.ts';
+import { HeldKeys, Touchpad, freeSpot, keyGroups, keyLabel, placeOf } from '../src/gamepad.ts';
 
 let sent;
 let keys;
@@ -112,6 +112,21 @@ test('nothing breaks while no stream is connected', () => {
   idlePad.down(1, 0, 0, 0);
   idlePad.move(1, 30, 0, 20);
   idlePad.up(1, 40);
+});
+
+test('sideways, an old layout hugs the sides until a button gets its own place', () => {
+  assert.deepEqual(placeOf({ x: 10, y: 73 }, false), { x: 10, y: 73 });
+  assert.deepEqual(placeOf({ x: 10, y: 73, wide: null }, true), { x: 5, y: 73 });
+  assert.deepEqual(placeOf({ x: 90, y: 8 }, true), { x: 95, y: 8 });
+  assert.deepEqual(placeOf({ x: 10, y: 73, wide: { x: 33, y: 44 } }, true), { x: 33, y: 44 });
+});
+
+test('new buttons do not land on each other', () => {
+  for (const sideways of [false, true]) {
+    const taken = [];
+    for (let i = 0; i < 12; i += 1) taken.push(freeSpot(taken, sideways));
+    assert.equal(new Set(taken.map(({ x, y }) => `${x},${y}`)).size, 12);
+  }
 });
 
 test('every offered key is unique and fits what the backend accepts', () => {

@@ -142,7 +142,8 @@ Status: implemented; waiting for confirmation on the real server.
 - [x] A stream opened in Gameboy mode stays in the frame
 - [x] Buttons can be added, moved, resized, and removed; profiles can be created, renamed, switched, and deleted, and survive a reload
 - [x] Portrait and landscape phone layouts fit without overflow
-- [ ] User plays a game with it on a real phone
+- [x] Sideways, the pad lies over a full-screen stream, and layouts saved upright carry over without overlaps
+- [ ] User plays a game with it on a real phone (1.3.0 tried and liked; 1.4.0 still to confirm)
 
 ## Backlog (no milestone file yet)
 

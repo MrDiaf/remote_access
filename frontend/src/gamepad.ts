@@ -49,6 +49,32 @@ export const keyGroups: KeyGroup[] = [
 const labels = new Map(keyGroups.flatMap((group) => group.keys));
 export const keyLabel = (code: string) => labels.get(code) ?? code;
 
+type Point = { x: number; y: number };
+
+/**
+ * Where a button sits, in percent of the pad. Upright and sideways are separate
+ * places. Until a button is moved sideways, it keeps its distance to the nearest
+ * side: the pad is about twice as wide then, which leaves the middle free to see.
+ */
+export function placeOf(button: Point & { wide?: Point | null }, sideways: boolean): Point {
+  if (!sideways) return { x: button.x, y: button.y };
+  if (button.wide) return button.wide;
+  return { x: button.x <= 50 ? button.x / 2 : 100 - (100 - button.x) / 2, y: button.y };
+}
+
+/** A place for a new button that is not on another one. */
+export function freeSpot(taken: Point[], sideways: boolean): Point {
+  const [rows, columns, gapX, gapY] = sideways
+    ? [[50, 30, 70, 88, 12], [30, 70, 20, 80, 40, 60, 10, 90], 9, 18]
+    : [[40, 25, 60, 10, 75, 90], [50, 30, 70, 10, 90], 15, 13];
+  for (const y of rows) {
+    for (const x of columns) {
+      if (taken.every((other) => Math.abs(other.x - x) >= gapX || Math.abs(other.y - y) >= gapY)) return { x, y };
+    }
+  }
+  return { x: 50, y: 50 };
+}
+
 const MOUSE_BUTTONS: Record<string, number> = { MouseLeft: 1, MouseMiddle: 2, MouseRight: 3 };
 
 /** Holds keys and mouse buttons down for as long as a finger is on them. */

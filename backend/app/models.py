@@ -373,12 +373,18 @@ class AppStatus(BaseModel):
     problems: list[str] = []
 
 
-class GamepadButton(BaseModel):
-    # A KeyboardEvent.code such as KeyQ, or MouseLeft, MouseMiddle, MouseRight.
-    code: str = Field(pattern=r"^[A-Za-z0-9]{1,32}$")
-    # Center of the button, in percent of the pad.
+class GamepadPoint(BaseModel):
+    # Center of a button, in percent of the pad.
     x: float = Field(ge=0, le=100)
     y: float = Field(ge=0, le=100)
+
+
+class GamepadButton(GamepadPoint):
+    # A KeyboardEvent.code such as KeyQ, or MouseLeft, MouseMiddle, MouseRight.
+    code: str = Field(pattern=r"^[A-Za-z0-9]{1,32}$")
+    # Its place over the stream with the phone sideways. Without one, the
+    # browser works it out from x and y, which are for the upright phone.
+    wide: GamepadPoint | None = None
     size: Literal["s", "m", "l"] = "m"
 
 

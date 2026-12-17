@@ -65,6 +65,10 @@
   --image-badge-text: #fff;
   --image-badge-bg: rgba(0, 0, 0, 0.82);
   --favicon-tile: #fff;
+  /* See-through, on top of a game's picture. */
+  --pad-button-text: #fff;
+  --pad-button-bg: rgba(40, 40, 40, 0.42);
+  --pad-button-line: rgba(255, 255, 255, 0.5);
   /* Chart series, categorical slots 1-4 (validated as a set on #181c21 and #161616). */
   --series-1: #3987e5;
   --series-2: #d95926;
@@ -2081,7 +2085,7 @@ button.usageRow:hover:not(:disabled) {
   color: var(--muted);
 }
 
-/* Gameboy mode: stream on top, touchpad with buttons below. It covers the page. */
+/* Gameboy mode covers the page. Upright: stream on top, pad below. Sideways: pad over the stream. */
 .desktopStage.gameboy {
   position: fixed;
   inset: 0;
@@ -2092,7 +2096,7 @@ button.usageRow:hover:not(:disabled) {
   align-content: stretch;
   overflow: hidden;
   overscroll-behavior: contain;
-  background: var(--bg);
+  background: var(--frame-bg);
   grid-template: 'frame' minmax(0, 1fr) 'bar' auto / minmax(0, 1fr);
 }
 
@@ -2124,6 +2128,11 @@ button.usageRow:hover:not(:disabled) {
   min-height: 0;
 }
 
+/* Upright, its two parts are placed in the grid on their own. */
+.padControls {
+  display: contents;
+}
+
 .padBar {
   grid-area: bar;
   display: flex;
@@ -2152,7 +2161,6 @@ button.usageRow:hover:not(:disabled) {
   /* Buttons size themselves from the pad (cqw, cqh). */
   container-type: size;
   overflow: hidden;
-  background: var(--bg);
   /* Every finger belongs to the pad: no scrolling, zooming, or text selection. */
   touch-action: none;
   user-select: none;
@@ -2160,18 +2168,14 @@ button.usageRow:hover:not(:disabled) {
   -webkit-touch-callout: none;
 }
 
-.gamePad.editing {
-  background: var(--surface-muted);
-}
-
 .padButton {
   position: absolute;
   transform: translate(-50%, -50%);
   padding: 2px;
   overflow: hidden;
-  color: var(--text);
-  background: var(--surface);
-  border: 2px solid var(--line-strong);
+  color: var(--pad-button-text);
+  background: var(--pad-button-bg);
+  border: 2px solid var(--pad-button-line);
   border-radius: 50%;
   font-size: min(0.85rem, 3.6cqh, 3.8cqw);
   font-weight: 800;
@@ -2220,6 +2224,9 @@ button.usageRow:hover:not(:disabled) {
 
 .padEditorRow .segmentedButton {
   flex: 1;
+  min-width: 0;
+  padding: 0 4px;
+  font-size: 0.85rem;
 }
 
 .padEditor small {
@@ -2244,11 +2251,69 @@ button.usageRow:hover:not(:disabled) {
 
 @media (orientation: landscape) {
   .desktopStage.gameboy:has(.gamePad) {
-    grid-template: 'frame bar' auto 'frame pad' minmax(0, 1fr) / minmax(0, 11fr) minmax(0, 9fr);
+    grid-template: 'frame' minmax(0, 1fr) / minmax(0, 1fr);
   }
 
   .desktopStage.gameboy:has(.gamePad) .remoteFrameWrap {
     height: 100%;
     aspect-ratio: auto;
+  }
+
+  .desktopStage.gameboy .gamePad {
+    grid-area: frame;
+    z-index: 2;
+  }
+
+  .gamePad.paused {
+    opacity: 0.3;
+    pointer-events: none;
+  }
+
+  .padMenu {
+    position: absolute;
+    top: 4px;
+    left: 50%;
+    z-index: 3;
+    color: var(--pad-button-text);
+    background: var(--pad-button-bg);
+    border-color: transparent;
+    transform: translateX(-50%);
+  }
+
+  .desktopStage.gameboy:has(.gamePad) .padControls {
+    position: absolute;
+    top: 4px;
+    left: 50%;
+    z-index: 4;
+    display: block;
+    width: min(420px, calc(100% - 16px));
+    overflow: hidden;
+    border: 1px solid var(--line-strong);
+    border-radius: 8px;
+    box-shadow: var(--shadow-soft);
+    transform: translateX(-50%);
+  }
+
+  .desktopStage.gameboy:has(.gamePad) .padControls:has(.padEditor) {
+    width: min(660px, calc(100% - 16px));
+  }
+
+  .desktopStage.gameboy .padControls.low {
+    top: auto;
+    bottom: 4px;
+  }
+
+  .padControls .padBar {
+    border: 0;
+  }
+
+  .padEditor {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: center;
+    padding-bottom: 2px;
+  }
+
+  .padEditor small {
+    min-height: 0;
   }
 }

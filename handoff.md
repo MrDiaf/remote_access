@@ -146,12 +146,13 @@ the Makefile exports it as `APP_VERSION`, the backend reports it in
 the work with a ready-to-copy commit message for the user.
 
 Added on 2026-12-17 (1.3.0, milestone 12): Gameboy mode, a phone layout of the
-Remote Desktop page with the Moonlight stream on top and a touchpad with
-user-placed key and mouse buttons below. Profiles are in `gamepad.json` in the
+Remote Desktop page with a touchpad and user-placed key and mouse buttons. Since
+1.4.0 (user request after trying it) the pad lies over a full-screen stream when
+the phone is sideways; upright, it is below the stream. Profiles are in `gamepad.json` in the
 backend data volume (`GET`/`PUT /api/gamepad`). It calls Moonlight-Web's
 internal input object through the same-origin frame, so recheck
 `frontend/src/gamepad.ts` whenever the pinned `moonlight-web` image changes.
-Unconfirmed on a real phone.
+The user tried 1.3.0 and liked it; 1.4.0 is unconfirmed on the phone (Android).
 
 The next unfinished areas are:
 

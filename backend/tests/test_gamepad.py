@@ -31,6 +31,13 @@ class GamepadTest(unittest.TestCase):
         self.assertEqual(gamepad.load(), saved)
         self.assertEqual(saved.profiles[0].buttons[0].code, "KeyQ")
 
+    def test_sideways_places_are_optional_and_kept(self):
+        buttons = [{"code": "KeyQ", "x": 10, "y": 20}, {"code": "KeyE", "x": 10, "y": 20, "wide": {"x": 5, "y": 50}}]
+        gamepad.save(GamepadProfiles.model_validate(profiles(buttons=buttons)))
+        old, placed = gamepad.load().profiles[0].buttons
+        self.assertIsNone(old.wide)
+        self.assertEqual((placed.x, placed.wide.x, placed.wide.y), (10, 5, 50))
+
     def test_unreadable_file_is_kept(self):
         self.store.parent.mkdir()
         self.store.write_text("{broken")
@@ -45,6 +52,7 @@ class GamepadTest(unittest.TestCase):
             profiles(sensitivity=100),
             profiles(buttons=[{"code": "Key Q<", "x": 1, "y": 1}]),
             profiles(buttons=[{"code": "KeyQ", "x": 101, "y": 1}]),
+            profiles(buttons=[{"code": "KeyQ", "x": 1, "y": 1, "wide": {"x": 1, "y": -1}}]),
         ]
         for case in bad:
             with self.subTest(case=case), self.assertRaises(ValidationError):

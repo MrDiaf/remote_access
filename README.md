@@ -426,8 +426,10 @@ and **Open Guacamole** does the same for Guacamole. `make up` starts both.
 
 For games, where Moonlight's own touch controls are too clunky. On a phone,
 open **Remote Desktop**, press **Gameboy mode**, and open your desktop in the
-window as usual. The stream moves to the top and the rest of the screen becomes
-a touchpad with your own buttons on it:
+window as usual. Android phones turn sideways by themselves; turn an iPhone
+yourself. The stream fills the screen, the whole picture is a touchpad, and your
+own see-through buttons lie on top of it. Upright, the stream is at the top and
+the pad below it.
 
 - One finger moves the cursor, a tap is a left click, a two-finger tap is a
   right click, and two fingers scroll. To drag, hold the **Left click** button
@@ -436,7 +438,12 @@ a touchpad with your own buttons on it:
   while aiming works.
 - **Edit** adds, moves, resizes, and removes buttons, sets the cursor speed,
   and creates, renames, or deletes profiles. Nothing changes until **Save**.
-  Pick a profile from the list next to it.
+  Pick a profile from the list next to it. Upright and sideways are arranged
+  separately.
+- Sideways, the menu button at the top holds Edit, the profiles, and Exit. While
+  it is open the pad is paused, so you can reach Moonlight's own menu (the arrow
+  on the left), for example for the phone keyboard. When the edit panel covers a
+  button, the arrows button moves the panel to the other side of the screen.
 
 Profiles are saved on the server and shared by all your devices. If two devices
 edit at the same time, the last save wins. Streams opened in their own tab

@@ -1,8 +1,8 @@
-import { Check, LogOut, Pencil, Plus, Trash2, X } from 'lucide-react';
-import { type PointerEvent, type RefObject, useEffect, useMemo, useRef, useState } from 'react';
+import { ArrowUpDown, Check, LogOut, Menu, Pencil, Plus, Trash2, X } from 'lucide-react';
+import { type PointerEvent, type RefObject, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 
 import { ApiError, api, type GamepadButton, type GamepadProfile } from '../api/client';
-import { HeldKeys, type StreamInput, Touchpad, keyGroups, keyLabel } from '../gamepad';
+import { HeldKeys, type StreamInput, Touchpad, freeSpot, keyGroups, keyLabel, placeOf } from '../gamepad';
 
 type GameboyPadProps = {
   frameRef: RefObject<HTMLIFrameElement | null>;
@@ -47,14 +47,17 @@ function moonlightWindow(frame: HTMLIFrameElement | null): MoonlightWindow | nul
 
 const clampPercent = (value: number) => Math.round(Math.min(100, Math.max(0, value)) * 10) / 10;
 
-// The first place, row by row from the middle, that is not on another button.
-function freeSpot(buttons: GamepadButton[]) {
-  for (const y of [40, 25, 60, 10, 75, 90]) {
-    for (const x of [50, 30, 70, 10, 90]) {
-      if (buttons.every((button) => Math.abs(button.x - x) >= 15 || Math.abs(button.y - y) >= 13)) return { x, y };
-    }
-  }
-  return { x: 50, y: 50 };
+const SIDEWAYS = '(orientation: landscape)';
+
+function useSideways() {
+  return useSyncExternalStore(
+    (onChange) => {
+      const query = window.matchMedia(SIDEWAYS);
+      query.addEventListener('change', onChange);
+      return () => query.removeEventListener('change', onChange);
+    },
+    () => window.matchMedia(SIDEWAYS).matches
+  );
 }
 
 // crypto.randomUUID needs HTTPS, which this dashboard does not have.
@@ -62,6 +65,7 @@ const newId = () => `p${Date.now().toString(36)}${Math.random().toString(36).sli
 
 type PadButtonProps = {
   button: GamepadButton;
+  place: { x: number; y: number };
   editing: boolean;
   selected: boolean;
   onPress: (finger: number) => void;
@@ -70,12 +74,12 @@ type PadButtonProps = {
   onMove: (x: number, y: number) => void;
 };
 
-function PadButton({ button, editing, selected, onPress, onRelease, onSelect, onMove }: PadButtonProps) {
+function PadButton({ button, place, editing, selected, onPress, onRelease, onSelect, onMove }: PadButtonProps) {
   const [pressed, setPressed] = useState(false);
   const dragRef = useRef<{ clientX: number; clientY: number; x: number; y: number } | null>(null);
   const { px } = SIZES[button.size];
   // Full size on a normal phone, smaller when the pad itself is small.
-  const size = `min(${px}px, ${px * 0.24}cqh, ${px * 0.27}cqw)`;
+  const size = `min(${px}px, ${px * 0.225}cqh, ${px * 0.27}cqw)`;
   const inside = (percent: number) => `clamp(${size} / 2, ${percent}%, 100% - ${size} / 2)`;
 
   function handleDown(event: PointerEvent<HTMLButtonElement>) {
@@ -83,7 +87,7 @@ function PadButton({ button, editing, selected, onPress, onRelease, onSelect, on
     event.preventDefault();
     event.currentTarget.setPointerCapture(event.pointerId);
     if (editing) {
-      dragRef.current = { clientX: event.clientX, clientY: event.clientY, x: button.x, y: button.y };
+      dragRef.current = { clientX: event.clientX, clientY: event.clientY, x: place.x, y: place.y };
       onSelect();
     } else {
       setPressed(true);
@@ -117,8 +121,8 @@ function PadButton({ button, editing, selected, onPress, onRelease, onSelect, on
       style={{
         width: size,
         height: size,
-        left: inside(button.x),
-        top: inside(button.y)
+        left: inside(place.x),
+        top: inside(place.y)
       }}
       onPointerDown={handleDown}
       onPointerMove={handleMove}
@@ -131,7 +135,10 @@ function PadButton({ button, editing, selected, onPress, onRelease, onSelect, on
   );
 }
 
-/** The lower part of the phone screen in Gameboy mode: a touchpad with buttons on it. */
+/**
+ * Gameboy mode: a touchpad with buttons on it. Sideways it lies over the whole
+ * stream; upright it fills the screen below the stream.
+ */
 export function GameboyPad({ frameRef, streamUrl, onExit }: GameboyPadProps) {
   const [profiles, setProfiles] = useState<GamepadProfile[]>([]);
   const [activeId, setActiveId] = useState(readProfileId);
@@ -139,12 +146,20 @@ export function GameboyPad({ frameRef, streamUrl, onExit }: GameboyPadProps) {
   const [draft, setDraft] = useState<GamepadProfile[] | null>(null);
   const [selected, setSelected] = useState<number | null>(null);
   const [streaming, setStreaming] = useState(false);
+  // Sideways only: the controls are folded into a menu button.
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [panelLow, setPanelLow] = useState(false);
+  const sideways = useSideways();
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const editing = draft !== null;
   const list = draft ?? profiles;
   const profile = list.find((item) => item.id === activeId) ?? list[0];
+  const showPad = streaming || editing;
+  const folded = sideways && showPad && !editing && !menuOpen;
+  // With the menu open, touches go to Moonlight, so its own side menu works.
+  const paused = sideways && menuOpen && !editing;
   const selectedButton = selected === null ? undefined : profile?.buttons[selected];
 
   const { keys, pad } = useMemo(() => {
@@ -214,6 +229,32 @@ export function GameboyPad({ frameRef, streamUrl, onExit }: GameboyPadProps) {
     };
   }, [frameRef, streamUrl]);
 
+  // Moonlight's menu arrow cannot be touched through the pad, so it only shows with our menu.
+  const hideArrow = sideways && showPad && !paused;
+  useEffect(() => {
+    const apply = () => {
+      const arrow = moonlightWindow(frameRef.current)?.document.getElementById('sidebar-root');
+      if (arrow) arrow.style.display = hideArrow ? 'none' : '';
+    };
+    apply();
+    const timer = window.setInterval(apply, 500);
+    return () => {
+      window.clearInterval(timer);
+      const arrow = moonlightWindow(frameRef.current)?.document.getElementById('sidebar-root');
+      if (arrow) arrow.style.display = '';
+    };
+  }, [frameRef, hideArrow]);
+
+  // Without this, Chrome reads a quick flick on the pad as a fling and swallows
+  // the next tap, for example on Save. React's own touch listeners are passive.
+  const padRef = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    const element = padRef.current;
+    const claim = (event: TouchEvent) => event.preventDefault();
+    element?.addEventListener('touchstart', claim, { passive: false });
+    return () => element?.removeEventListener('touchstart', claim);
+  }, [showPad]);
+
   // Nothing may stay pressed on the server when the pad is no longer in use.
   useEffect(() => {
     const release = () => {
@@ -227,7 +268,7 @@ export function GameboyPad({ frameRef, streamUrl, onExit }: GameboyPadProps) {
       window.removeEventListener('pagehide', release);
       release();
     };
-  }, [keys, pad, profile?.id, editing]);
+  }, [keys, pad, profile?.id, editing, paused, sideways]);
 
   function chooseProfile(id: string) {
     setActiveId(id);
@@ -248,7 +289,8 @@ export function GameboyPad({ frameRef, streamUrl, onExit }: GameboyPadProps) {
   }
 
   function addButton(code: string) {
-    changeProfile({ buttons: [...profile.buttons, { code, ...freeSpot(profile.buttons), size: 'm' }] });
+    const spot = (wide: boolean) => freeSpot(profile.buttons.map((item) => placeOf(item, wide)), wide);
+    changeProfile({ buttons: [...profile.buttons, { code, ...spot(false), wide: spot(true), size: 'm' }] });
     setSelected(profile.buttons.length);
   }
 
@@ -265,6 +307,8 @@ export function GameboyPad({ frameRef, streamUrl, onExit }: GameboyPadProps) {
   }
 
   function stopEditing() {
+    setMenuOpen(false);
+    setPanelLow(false);
     setDraft(null);
     setSelected(null);
     setError(null);
@@ -300,138 +344,167 @@ export function GameboyPad({ frameRef, streamUrl, onExit }: GameboyPadProps) {
 
   return (
     <>
-      {editing ? (
-        <div className="padEditor">
-          <div className="padEditorRow">
-            <input
-              aria-label="Profile name"
-              maxLength={40}
-              value={profile.name}
-              onChange={(event) => changeProfile({ name: event.target.value })}
-            />
-            <button className="button secondary" type="button" onClick={addProfile} disabled={list.length >= 30}>
-              <Plus size={16} aria-hidden="true" />
-              New
-            </button>
-            <button
-              className="iconButton"
-              type="button"
-              aria-label="Delete this profile"
-              onClick={deleteProfile}
-              disabled={list.length < 2}
-            >
-              <Trash2 size={16} aria-hidden="true" />
-            </button>
-          </div>
-          <select
-            aria-label="Add a button"
-            value=""
-            disabled={profile.buttons.length >= 60}
-            onChange={(event) => addButton(event.target.value)}
-          >
-            <option value="" disabled>
-              + Add a button…
-            </option>
-            {keyGroups.map((group) => (
-              <optgroup key={group.name} label={group.name}>
-                {group.keys.map(([code, label]) => (
-                  <option key={code} value={code}>
-                    {label}
-                  </option>
-                ))}
-              </optgroup>
-            ))}
-          </select>
-          {selected !== null && selectedButton ? (
-            <div className="padEditorRow">
-              <div className="segmentedControl" role="group" aria-label="Button size">
-                {(Object.keys(SIZES) as Array<GamepadButton['size']>).map((size) => (
-                  <button
-                    key={size}
-                    className={selectedButton.size === size ? 'segmentedButton active' : 'segmentedButton'}
-                    type="button"
-                    aria-pressed={selectedButton.size === size}
-                    onClick={() => changeButton(selected, { size })}
-                  >
-                    {SIZES[size].label}
-                  </button>
-                ))}
-              </div>
-              <button
-                className="button danger"
-                type="button"
-                aria-label={`Remove ${keyLabel(selectedButton.code)}`}
-                onClick={() => {
-                  changeProfile({ buttons: profile.buttons.filter((_, i) => i !== selected) });
-                  setSelected(null);
-                }}
-              >
-                Remove
-              </button>
-            </div>
-          ) : (
-            <small>Drag a button to move it. Tap it to change its size or remove it.</small>
-          )}
-          <label className="padSpeed">
-            Cursor speed
-            <input
-              type="range"
-              min="0.5"
-              max="8"
-              step="0.5"
-              value={profile.sensitivity}
-              onChange={(event) => changeProfile({ sensitivity: Number(event.target.value) })}
-            />
-          </label>
-        </div>
+      {folded ? (
+        <button className="iconButton padMenu" type="button" aria-label="Open the menu" onClick={() => setMenuOpen(true)}>
+          <Menu size={18} aria-hidden="true" />
+        </button>
       ) : null}
 
-      <div className="padBar">
-        {profile ? (
-          <select aria-label="Profile" value={profile.id} onChange={(event) => chooseProfile(event.target.value)}>
-            {list.map((item) => (
-              <option key={item.id} value={item.id}>
-                {item.name}
-              </option>
-            ))}
-          </select>
-        ) : (
-          <button className="button secondary" type="button" onClick={loadProfiles}>
-            Load profiles
-          </button>
-        )}
-        {editing ? (
-          <>
-            <button className="button secondary" type="button" onClick={stopEditing} disabled={saving}>
-              <X size={16} aria-hidden="true" />
-              Cancel
-            </button>
-            <button className="button primary" type="button" onClick={saveDraft} disabled={saving || nameMissing}>
-              <Check size={16} aria-hidden="true" />
-              Save
-            </button>
-          </>
-        ) : (
-          <>
-            <button className="button secondary" type="button" onClick={() => setDraft(profiles)} disabled={!profile}>
-              <Pencil size={16} aria-hidden="true" />
-              Edit
-            </button>
-            <button className="button secondary" type="button" onClick={onExit}>
-              <LogOut size={16} aria-hidden="true" />
-              Exit
-            </button>
-          </>
-        )}
-        {error ? <small className="padNote">{error}</small> : null}
-        {!error && !streaming && !editing ? (
-          <small className="padNote">Open your desktop above. The pad appears when the stream starts.</small>
-        ) : null}
-      </div>
+      {folded ? null : (
+        <div className={panelLow ? 'padControls low' : 'padControls'}>
+          {editing ? (
+            <div className="padEditor">
+              <div className="padEditorRow">
+                <input
+                  aria-label="Profile name"
+                  maxLength={40}
+                  value={profile.name}
+                  onChange={(event) => changeProfile({ name: event.target.value })}
+                />
+                <button className="button secondary" type="button" onClick={addProfile} disabled={list.length >= 30}>
+                  <Plus size={16} aria-hidden="true" />
+                  New
+                </button>
+                <button
+                  className="iconButton"
+                  type="button"
+                  aria-label="Delete this profile"
+                  onClick={deleteProfile}
+                  disabled={list.length < 2}
+                >
+                  <Trash2 size={16} aria-hidden="true" />
+                </button>
+              </div>
+              <select
+                aria-label="Add a button"
+                value=""
+                disabled={profile.buttons.length >= 60}
+                onChange={(event) => addButton(event.target.value)}
+              >
+                <option value="" disabled>
+                  + Add a button…
+                </option>
+                {keyGroups.map((group) => (
+                  <optgroup key={group.name} label={group.name}>
+                    {group.keys.map(([code, label]) => (
+                      <option key={code} value={code}>
+                        {label}
+                      </option>
+                    ))}
+                  </optgroup>
+                ))}
+              </select>
+              {selected !== null && selectedButton ? (
+                <div className="padEditorRow">
+                  <div className="segmentedControl" role="group" aria-label="Button size">
+                    {(Object.keys(SIZES) as Array<GamepadButton['size']>).map((size) => (
+                      <button
+                        key={size}
+                        className={selectedButton.size === size ? 'segmentedButton active' : 'segmentedButton'}
+                        type="button"
+                        aria-pressed={selectedButton.size === size}
+                        onClick={() => changeButton(selected, { size })}
+                      >
+                        {SIZES[size].label}
+                      </button>
+                    ))}
+                  </div>
+                  <button
+                    className="button danger"
+                    type="button"
+                    aria-label={`Remove ${keyLabel(selectedButton.code)}`}
+                    onClick={() => {
+                      changeProfile({ buttons: profile.buttons.filter((_, i) => i !== selected) });
+                      setSelected(null);
+                    }}
+                  >
+                    Remove
+                  </button>
+                </div>
+              ) : (
+                <small>Drag a button to move it. Tap it to change its size or remove it.</small>
+              )}
+              <label className="padSpeed">
+                Cursor speed
+                <input
+                  type="range"
+                  min="0.5"
+                  max="8"
+                  step="0.5"
+                  value={profile.sensitivity}
+                  onChange={(event) => changeProfile({ sensitivity: Number(event.target.value) })}
+                />
+              </label>
+            </div>
+          ) : null}
 
-      {streaming || editing ? (
+          <div className="padBar">
+            {profile ? (
+              <select aria-label="Profile" value={profile.id} onChange={(event) => chooseProfile(event.target.value)}>
+                {list.map((item) => (
+                  <option key={item.id} value={item.id}>
+                    {item.name}
+                  </option>
+                ))}
+              </select>
+            ) : (
+              <button className="button secondary" type="button" onClick={loadProfiles}>
+                Load profiles
+              </button>
+            )}
+            {editing ? (
+              <>
+                {sideways ? (
+                  <button
+                    className="iconButton"
+                    type="button"
+                    aria-label="Move this panel up or down"
+                    onClick={() => setPanelLow(!panelLow)}
+                  >
+                    <ArrowUpDown size={16} aria-hidden="true" />
+                  </button>
+                ) : null}
+                <button className="button secondary" type="button" onClick={stopEditing} disabled={saving}>
+                  <X size={16} aria-hidden="true" />
+                  Cancel
+                </button>
+                <button className="button primary" type="button" onClick={saveDraft} disabled={saving || nameMissing}>
+                  <Check size={16} aria-hidden="true" />
+                  Save
+                </button>
+              </>
+            ) : (
+              <>
+                <button className="button secondary" type="button" onClick={() => setDraft(profiles)} disabled={!profile}>
+                  <Pencil size={16} aria-hidden="true" />
+                  Edit
+                </button>
+                <button className="button secondary" type="button" onClick={onExit}>
+                  <LogOut size={16} aria-hidden="true" />
+                  Exit
+                </button>
+                {paused && showPad ? (
+                  <button className="iconButton" type="button" aria-label="Close the menu" onClick={() => setMenuOpen(false)}>
+                    <X size={18} aria-hidden="true" />
+                  </button>
+                ) : null}
+              </>
+            )}
+            {error ? <small className="padNote">{error}</small> : null}
+            {!error && !streaming && !editing ? (
+              <small className="padNote">Open your desktop above. The pad appears when the stream starts.</small>
+            ) : null}
+            {!error && streaming && !editing && !sideways ? (
+              <small className="padNote">Turn the phone sideways to see the stream on the whole screen.</small>
+            ) : null}
+          </div>
+        </div>
+      )}
+
+      {showPad ? (
         <div
-          className={editing ? 'gamePad editing' : 'gamePad'}
+          ref={padRef}
+          className={paused ? 'gamePad paused' : 'gamePad'}
           onPointerDown={padDown}
           onPointerMove={(event) => pad.move(event.pointerId, event.clientX, event.clientY, event.timeStamp)}
           onPointerUp={(event) => pad.up(event.pointerId, event.timeStamp)}
@@ -442,12 +515,13 @@ export function GameboyPad({ frameRef, streamUrl, onExit }: GameboyPadProps) {
             <PadButton
               key={`${profile.id}-${index}`}
               button={button}
+              place={placeOf(button, sideways)}
               editing={editing}
               selected={editing && selected === index}
               onPress={(finger) => keys.press(finger, button.code)}
               onRelease={(finger) => keys.release(finger)}
               onSelect={() => setSelected(index)}
-              onMove={(x, y) => changeButton(index, { x, y })}
+              onMove={(x, y) => changeButton(index, sideways ? { wide: { x, y } } : { x, y })}
             />
           ))}
         </div>
