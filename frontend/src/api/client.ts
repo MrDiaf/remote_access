@@ -311,13 +311,25 @@ export type GamepadJoystick = GamepadPlaced & {
 
 export type GamepadControl = GamepadButton | GamepadJoystick;
 
+// x and y are the middle; w and h the width and height, all in percent of the pad.
+export type GamepadArea = { x: number; y: number; w: number; h: number };
+
+/** Only moves the cursor. While playing it lies over the buttons, so a touch that starts on it never presses one. */
+export type GamepadTouchArea = GamepadArea & {
+  kind: 'touch';
+  // Place and size with the phone sideways; see areaOf in gamepad.ts.
+  wide?: GamepadArea | null;
+};
+
+export type GamepadItem = GamepadControl | GamepadTouchArea;
+
 export type GamepadProfile = {
   id: string;
   name: string;
   sensitivity: number;
   // How solid the buttons are, 10-100.
   opacity: number;
-  buttons: GamepadControl[];
+  buttons: GamepadItem[];
 };
 
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {

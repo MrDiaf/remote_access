@@ -145,7 +145,8 @@ Status: implemented; waiting for confirmation on the real server.
 - [x] Sideways, the pad lies over a full-screen stream, and layouts saved upright carry over without overlaps
 - [x] Sideways, the settings bar can be dragged off any button, and each profile has its own button opacity
 - [x] A joystick holds the key it points at and both keys between two; it can be added, moved, resized, turned, given 2-8 keys, and saved
-- [ ] User plays a game with it on a real phone (1.3.0 and 1.4.0 tried and liked; 1.5.0 and the 1.6.0 joystick still to confirm)
+- [x] A touch area only moves the cursor: a touch that starts in it presses no button, also one under it; it can be added, moved, resized, and saved
+- [ ] User plays a game with it on a real phone (1.3.0 and 1.4.0 tried and liked; 1.5.0, the 1.6.0 joystick, and the 1.7.0 touch area still to confirm)
 
 ## Backlog (no milestone file yet)
 

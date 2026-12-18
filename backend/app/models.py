@@ -405,6 +405,19 @@ class GamepadJoystick(GamepadControl):
     rotation: float = Field(default=0, ge=0, lt=360)
 
 
+class GamepadArea(GamepadPoint):
+    # Width and height, in percent of the pad; x and y are the middle.
+    w: float = Field(ge=5, le=100)
+    h: float = Field(ge=5, le=100)
+
+
+class GamepadTouchArea(GamepadArea):
+    # A rectangle that only moves the cursor. While playing it lies over the
+    # buttons, so a touch that starts on it never presses one.
+    kind: Literal["touch"]
+    wide: GamepadArea | None = None
+
+
 class GamepadProfile(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True)
 
@@ -414,8 +427,9 @@ class GamepadProfile(BaseModel):
     sensitivity: float = Field(default=2.5, ge=0.5, le=8)
     # How solid the buttons are, in percent.
     opacity: int = Field(default=40, ge=10, le=100)
-    # Joysticks are kept in the same list, so layouts saved before them still load.
-    buttons: list[GamepadButton | GamepadJoystick] = Field(default=[], max_length=60)
+    # Joysticks and touch areas are kept in the same list, so layouts saved
+    # before them still load.
+    buttons: list[GamepadButton | GamepadJoystick | GamepadTouchArea] = Field(default=[], max_length=60)
 
 
 class GamepadProfiles(BaseModel):

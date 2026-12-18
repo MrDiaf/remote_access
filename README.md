@@ -440,7 +440,11 @@ the pad below it.
   pushed between two, so a W/D/S/A stick also walks diagonally. It has 2 to 8
   keys, clockwise from the top, and the ring can be turned. The middle holds
   nothing. It follows one finger; aim with another on the touchpad meanwhile.
-- **Edit** adds, moves, resizes, and removes buttons and joysticks, sets a
+- A **touch area** is a rectangle that only moves the cursor. A touch that
+  starts in it never presses a button, even one under it, so aiming there
+  cannot fire a button by accident. Taps and scrolling work in it as usual.
+- **Edit** adds, moves, resizes, and removes buttons, joysticks, and touch
+  areas (drag a touch area's corner to resize it), sets a
   joystick's keys and turn, the cursor speed, and how see-through the buttons
   are, and creates, renames, or deletes profiles. Nothing changes until **Save**.
   Pick a profile from the list next to it. Upright and sideways are arranged

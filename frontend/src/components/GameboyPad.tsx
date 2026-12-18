@@ -1,18 +1,30 @@
-import { Check, LogOut, Menu, Move, Pencil, Plus, Trash2, X } from 'lucide-react';
+import { Check, LogOut, Menu, Move, MoveDiagonal2, Pencil, Plus, Trash2, X } from 'lucide-react';
 import { type CSSProperties, type PointerEvent, type RefObject, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 
-import { ApiError, api, type GamepadControl, type GamepadJoystick, type GamepadProfile } from '../api/client';
 import {
+  ApiError,
+  api,
+  type GamepadControl,
+  type GamepadItem,
+  type GamepadJoystick,
+  type GamepadProfile,
+  type GamepadTouchArea
+} from '../api/client';
+import {
+  type Area,
   HeldKeys,
   type StreamInput,
   Touchpad,
+  areaOf,
   freeSpot,
   holdStick,
+  inArea,
   keyGroups,
   keyLabel,
   placeOf,
   stickDirections,
-  stickSpot
+  stickSpot,
+  touchAreaSpot
 } from '../gamepad';
 
 type GameboyPadProps = {
@@ -40,8 +52,13 @@ const SIZES: Record<GamepadControl['size'], { px: number; stick: number; label: 
   l: { px: 80, stick: 170, label: 'Large' }
 };
 
-// The "Add" list's value for a joystick. Key codes start with a capital letter.
+// The "Add" list's values for a joystick and a touch area. Key codes start with a capital letter.
 const ADD_JOYSTICK = 'joystick';
+const ADD_TOUCH = 'touch';
+// A touch area is not made smaller than this, in percent of the pad.
+const MIN_AREA = 10;
+
+const isArea = (item: GamepadItem): item is GamepadTouchArea => item.kind === 'touch';
 // A joystick's keys, clockwise from the top. New directions get the first one it does not use yet.
 const STICK_KEYS = ['KeyW', 'KeyD', 'KeyS', 'KeyA', 'KeyQ', 'KeyE', 'KeyZ', 'KeyC'];
 const STICK_COUNTS = [2, 3, 4, 5, 6, 7, 8];
@@ -83,6 +100,7 @@ function moonlightWindow(frame: HTMLIFrameElement | null): MoonlightWindow | nul
 }
 
 const clampPercent = (value: number) => Math.round(Math.min(100, Math.max(0, value)) * 10) / 10;
+const within = (value: number, low: number, high: number) => clampPercent(Math.min(high, Math.max(low, value)));
 
 const SIDEWAYS = '(orientation: landscape)';
 
@@ -113,13 +131,15 @@ type PadControlProps = {
   place: { x: number; y: number };
   editing: boolean;
   selected: boolean;
+  // Under a touch area, so it cannot be pressed while playing.
+  covered: boolean;
   keys: HeldKeys;
   onSelect: () => void;
   onMove: (x: number, y: number) => void;
 };
 
 /** A button, held for as long as a finger is on it, or a joystick. While editing, either is dragged. */
-function PadControl({ control, place, editing, selected, keys, onSelect, onMove }: PadControlProps) {
+function PadControl({ control, place, editing, selected, covered, keys, onSelect, onMove }: PadControlProps) {
   const [pressed, setPressed] = useState(false);
   // A joystick's knob, in radii from the middle, and the directions it holds.
   const [stick, setStick] = useState<{ x: number; y: number; directions: number[] } | null>(null);
@@ -195,7 +215,9 @@ function PadControl({ control, place, editing, selected, keys, onSelect, onMove 
   return (
     <button
       type="button"
-      className={`padButton${isStick ? ' padStick' : ''}${pressed ? ' pressed' : ''}${selected ? ' selected' : ''}`}
+      className={`padButton${isStick ? ' padStick' : ''}${pressed ? ' pressed' : ''}${selected ? ' selected' : ''}${
+        covered ? ' covered' : ''
+      }`}
       aria-label={control.kind === 'joystick' ? `Joystick: ${control.codes.map(keyLabel).join(', ')}` : undefined}
       style={{
         width: size,
@@ -232,6 +254,87 @@ function PadControl({ control, place, editing, selected, keys, onSelect, onMove 
         keyLabel(control.code)
       )}
     </button>
+  );
+}
+
+type TouchAreaProps = {
+  area: Area;
+  editing: boolean;
+  selected: boolean;
+  onSelect: () => void;
+  onChange: (area: Area) => void;
+};
+
+/**
+ * A rectangle that only moves the cursor. While playing it has no handlers of
+ * its own: touches on it go to the pad, and it lies over the buttons, so none
+ * is pressed by a touch that starts here. While editing it is dragged, and
+ * resized by its corner.
+ */
+function TouchArea({ area, editing, selected, onSelect, onChange }: TouchAreaProps) {
+  const dragRef = useRef<{ clientX: number; clientY: number; from: Area; resize: boolean } | null>(null);
+  // Its edges, kept inside the pad.
+  const left = Math.min(100 - area.w, Math.max(0, area.x - area.w / 2));
+  const top = Math.min(100 - area.h, Math.max(0, area.y - area.h / 2));
+
+  function handleDown(event: PointerEvent<HTMLDivElement>) {
+    if (!editing) return;
+    event.stopPropagation();
+    event.preventDefault();
+    event.currentTarget.setPointerCapture(event.pointerId);
+    dragRef.current = {
+      clientX: event.clientX,
+      clientY: event.clientY,
+      from: { x: left + area.w / 2, y: top + area.h / 2, w: area.w, h: area.h },
+      resize: event.target instanceof Element && event.target.closest('.padAreaGrip') !== null
+    };
+    onSelect();
+  }
+
+  function handleMove(event: PointerEvent<HTMLDivElement>) {
+    const drag = dragRef.current;
+    const pad = event.currentTarget.parentElement?.getBoundingClientRect();
+    if (!drag || !pad) return;
+    event.stopPropagation();
+    const dx = ((event.clientX - drag.clientX) / pad.width) * 100;
+    const dy = ((event.clientY - drag.clientY) / pad.height) * 100;
+    const { from } = drag;
+    const fromLeft = from.x - from.w / 2;
+    const fromTop = from.y - from.h / 2;
+    if (drag.resize) {
+      // The top left corner stays put.
+      const w = within(from.w + dx, MIN_AREA, 100 - fromLeft);
+      const h = within(from.h + dy, MIN_AREA, 100 - fromTop);
+      onChange({ x: clampPercent(fromLeft + w / 2), y: clampPercent(fromTop + h / 2), w, h });
+    } else {
+      onChange({
+        x: within(from.x + dx, from.w / 2, 100 - from.w / 2),
+        y: within(from.y + dy, from.h / 2, 100 - from.h / 2),
+        w: from.w,
+        h: from.h
+      });
+    }
+  }
+
+  return (
+    <div
+      className={`padArea${selected ? ' selected' : ''}`}
+      style={{ left: `${left}%`, top: `${top}%`, width: `${area.w}%`, height: `${area.h}%` }}
+      onPointerDown={handleDown}
+      onPointerMove={handleMove}
+      onLostPointerCapture={() => {
+        dragRef.current = null;
+      }}
+    >
+      {editing ? (
+        <>
+          <span className="padAreaLabel">Touch area</span>
+          <span className="padAreaGrip" aria-label="Drag to resize the touch area" role="img">
+            <MoveDiagonal2 size={16} aria-hidden="true" />
+          </span>
+        </>
+      ) : null}
+    </div>
   );
 }
 
@@ -307,6 +410,8 @@ export function GameboyPad({ frameRef, streamUrl, onExit }: GameboyPadProps) {
   // With the menu open, touches go to Moonlight, so its own side menu works.
   const paused = sideways && menuOpen && !editing;
   const selectedControl = selected === null ? undefined : profile?.buttons[selected];
+  // The touch areas as they lie now; buttons under one cannot be pressed while playing.
+  const areas = (profile?.buttons ?? []).filter(isArea).map((item) => areaOf(item, sideways));
 
   const { keys, pad } = useMemo(() => {
     const getInput = () => {
@@ -420,23 +525,26 @@ export function GameboyPad({ frameRef, streamUrl, onExit }: GameboyPadProps) {
     setDraft((current) => current && current.map((item) => (item.id === profile.id ? { ...item, ...change } : item)));
   }
 
-  function changeControl(index: number, change: Partial<GamepadJoystick>) {
+  function changeControl(index: number, change: Partial<GamepadJoystick> | Partial<GamepadTouchArea>) {
     changeProfile({
-      buttons: profile.buttons.map((item, i) => (i === index ? ({ ...item, ...change } as GamepadControl) : item))
+      buttons: profile.buttons.map((item, i) => (i === index ? ({ ...item, ...change } as GamepadItem) : item))
     });
   }
 
   function addControl(value: string) {
     const stick = value === ADD_JOYSTICK;
     const spot = (wide: boolean) => {
-      const taken = profile.buttons.filter((item) => !stick || item.kind === 'joystick').map((item) => placeOf(item, wide));
-      return stick ? stickSpot(taken, wide) : freeSpot(taken, wide);
+      const controls = profile.buttons.filter((item): item is GamepadControl => !isArea(item));
+      const taken = controls.filter((item) => !stick || item.kind === 'joystick').map((item) => placeOf(item, wide));
+      const covered = profile.buttons.filter(isArea).map((item) => areaOf(item, wide));
+      return stick ? stickSpot(taken, wide) : freeSpot(taken, wide, covered);
     };
-    const place = { ...spot(false), wide: spot(true), size: 'm' as const };
-    const control: GamepadControl = stick
-      ? { kind: 'joystick', codes: withCount([], 4), rotation: 0, ...place }
-      : { code: value, ...place };
-    changeProfile({ buttons: [...profile.buttons, control] });
+    const place = () => ({ ...spot(false), wide: spot(true), size: 'm' as const });
+    let item: GamepadItem;
+    if (value === ADD_TOUCH) item = { kind: 'touch', ...touchAreaSpot(false), wide: touchAreaSpot(true) };
+    else if (stick) item = { kind: 'joystick', codes: withCount([], 4), rotation: 0, ...place() };
+    else item = { code: value, ...place() };
+    changeProfile({ buttons: [...profile.buttons, item] });
     setSelected(profile.buttons.length);
   }
 
@@ -532,30 +640,41 @@ export function GameboyPad({ frameRef, streamUrl, onExit }: GameboyPadProps) {
                 <option value="" disabled>
                   + Add a button…
                 </option>
-                <optgroup label="Joystick">
+                <optgroup label="Joystick and touch area">
                   <option value={ADD_JOYSTICK}>Joystick (W A S D)</option>
+                  <option value={ADD_TOUCH}>Touch area (only moves the cursor)</option>
                 </optgroup>
                 {keyOptions}
               </select>
               {selected !== null && selectedControl ? (
                 <div className="padEditorRow">
-                  <div className="segmentedControl" role="group" aria-label="Size">
-                    {(Object.keys(SIZES) as Array<GamepadControl['size']>).map((size) => (
-                      <button
-                        key={size}
-                        className={selectedControl.size === size ? 'segmentedButton active' : 'segmentedButton'}
-                        type="button"
-                        aria-pressed={selectedControl.size === size}
-                        onClick={() => changeControl(selected, { size })}
-                      >
-                        {SIZES[size].label}
-                      </button>
-                    ))}
-                  </div>
+                  {isArea(selectedControl) ? (
+                    <small>Drag its corner to resize it. A touch that starts in it only moves the cursor.</small>
+                  ) : (
+                    <div className="segmentedControl" role="group" aria-label="Size">
+                      {(Object.keys(SIZES) as Array<GamepadControl['size']>).map((size) => (
+                        <button
+                          key={size}
+                          className={selectedControl.size === size ? 'segmentedButton active' : 'segmentedButton'}
+                          type="button"
+                          aria-pressed={selectedControl.size === size}
+                          onClick={() => changeControl(selected, { size })}
+                        >
+                          {SIZES[size].label}
+                        </button>
+                      ))}
+                    </div>
+                  )}
                   <button
                     className="button danger"
                     type="button"
-                    aria-label={`Remove ${selectedControl.kind === 'joystick' ? 'the joystick' : keyLabel(selectedControl.code)}`}
+                    aria-label={`Remove ${
+                      selectedControl.kind === 'joystick'
+                        ? 'the joystick'
+                        : isArea(selectedControl)
+                          ? 'the touch area'
+                          : keyLabel(selectedControl.code)
+                    }`}
                     onClick={() => {
                       changeProfile({ buttons: profile.buttons.filter((_, i) => i !== selected) });
                       setSelected(null);
@@ -565,7 +684,7 @@ export function GameboyPad({ frameRef, streamUrl, onExit }: GameboyPadProps) {
                   </button>
                 </div>
               ) : (
-                <small>Drag a button or joystick to move it. Tap it to change or remove it.</small>
+                <small>Drag a button, joystick, or touch area to move it. Tap it to change or remove it.</small>
               )}
               {selected !== null && selectedControl?.kind === 'joystick' ? (
                 <>
@@ -711,7 +830,7 @@ export function GameboyPad({ frameRef, streamUrl, onExit }: GameboyPadProps) {
       {showPad ? (
         <div
           ref={claimTouches}
-          className={paused ? 'gamePad paused' : 'gamePad'}
+          className={`gamePad${paused ? ' paused' : ''}${editing ? ' editing' : ''}`}
           style={{ '--pad-opacity': `${profile?.opacity ?? 40}%` } as CSSProperties}
           onPointerDown={padDown}
           onPointerMove={(event) => pad.move(event.pointerId, event.clientX, event.clientY, event.timeStamp)}
@@ -719,18 +838,36 @@ export function GameboyPad({ frameRef, streamUrl, onExit }: GameboyPadProps) {
           onPointerCancel={() => pad.cancel()}
           onContextMenu={(event) => event.preventDefault()}
         >
-          {profile?.buttons.map((button, index) => (
-            <PadControl
-              key={`${profile.id}-${index}`}
-              control={button}
-              place={placeOf(button, sideways)}
-              editing={editing}
-              selected={editing && selected === index}
-              keys={keys}
-              onSelect={() => setSelected(index)}
-              onMove={(x, y) => changeControl(index, sideways ? { wide: { x, y } } : { x, y })}
-            />
-          ))}
+          {/* Touch areas come first, so while editing the buttons are on top of them. */}
+          {profile?.buttons.map((item, index) =>
+            isArea(item) ? (
+              <TouchArea
+                key={`${profile.id}-${index}`}
+                area={areaOf(item, sideways)}
+                editing={editing}
+                selected={editing && selected === index}
+                onSelect={() => setSelected(index)}
+                onChange={(area) => changeControl(index, sideways ? { wide: area } : area)}
+              />
+            ) : null
+          )}
+          {profile?.buttons.map((item, index) => {
+            if (isArea(item)) return null;
+            const place = placeOf(item, sideways);
+            return (
+              <PadControl
+                key={`${profile.id}-${index}`}
+                control={item}
+                place={place}
+                editing={editing}
+                selected={editing && selected === index}
+                covered={areas.some((area) => inArea(area, place))}
+                keys={keys}
+                onSelect={() => setSelected(index)}
+                onMove={(x, y) => changeControl(index, sideways ? { wide: { x, y } } : { x, y })}
+              />
+            );
+          })}
         </div>
       ) : null}
     </>

@@ -2202,6 +2202,55 @@ button.usageRow:hover:not(:disabled) {
   box-shadow: 0 0 0 4px var(--focus-ring);
 }
 
+/* Under a touch area, so it cannot be pressed while playing. */
+.gamePad.editing .padButton.covered {
+  border-style: dashed;
+  opacity: 0.5;
+}
+
+/* A touch area: only a faint outline while playing, where it lies over the buttons. */
+.padArea {
+  position: absolute;
+  z-index: 1;
+  border: 2px dashed color-mix(in srgb, var(--pad-button-line) min(100%, var(--pad-opacity) * 0.6), transparent);
+  border-radius: 12px;
+  touch-action: none;
+}
+
+/* While editing the buttons lie on top, so they can still be picked. */
+.gamePad.editing .padArea {
+  z-index: auto;
+  background: color-mix(in srgb, var(--pad-button-bg) calc(var(--pad-opacity) * 0.5), transparent);
+  border-color: color-mix(in srgb, var(--pad-button-line) min(100%, var(--pad-opacity) * 1.25), transparent);
+}
+
+.padArea.selected {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 4px var(--focus-ring);
+}
+
+.padAreaLabel {
+  position: absolute;
+  top: 4px;
+  left: 8px;
+  color: color-mix(in srgb, var(--pad-button-text) min(100%, var(--pad-opacity) * 2.5), transparent);
+  font-size: min(0.8rem, 3.2cqh, 3.4cqw);
+  font-weight: 800;
+}
+
+.padAreaGrip {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  color: var(--on-primary);
+  background: var(--primary);
+  border-radius: 10px 0 10px 0;
+}
+
 /* A joystick: a ring with its keys around the rim and a knob under the finger. */
 .padStick {
   padding: 0;

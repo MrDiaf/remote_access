@@ -3,6 +3,18 @@
 The version lives in `VERSION`. The dashboard header and `GET /api/health`
 show the running version.
 
+## 1.7.0 — 2026-12-18
+
+### Added
+
+- **Gameboy mode, touch areas:** **Edit** → add **Touch area** puts a
+  rectangle on the pad that only moves the cursor. A touch that starts in it
+  never presses a button, also when a button lies under it, so a thumb that
+  lands a little off while aiming does not fire anything. Taps and two-finger
+  scrolling work in it as on the rest of the pad. It is dragged to move it and
+  resized by its corner, upright and sideways separately. While editing,
+  buttons under it are drawn dashed, and new buttons are placed outside it.
+
 ## 1.6.0 — 2026-12-18
 
 ### Added

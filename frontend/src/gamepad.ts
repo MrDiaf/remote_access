@@ -62,18 +62,47 @@ export function placeOf(button: Point & { wide?: Point | null }, sideways: boole
   return { x: button.x <= 50 ? button.x / 2 : 100 - (100 - button.x) / 2, y: button.y };
 }
 
-/** A place for a new button that is not on another one. */
-export function freeSpot(taken: Point[], sideways: boolean): Point {
+// A rectangle: x and y are its middle, w and h its width and height, all in percent.
+export type Area = Point & { w: number; h: number };
+
+/**
+ * Where a touch area sits, in percent of the pad. Until it is placed sideways,
+ * its middle keeps its distance to the nearest side like a button's, and it is
+ * half as wide, as the pad is about twice as wide then.
+ */
+export function areaOf(area: Area & { wide?: Area | null }, sideways: boolean): Area {
+  if (!sideways) return { x: area.x, y: area.y, w: area.w, h: area.h };
+  if (area.wide) return area.wide;
+  const w = area.w / 2;
+  const { x } = placeOf(area, true);
+  return { x: Math.min(100 - w / 2, Math.max(w / 2, x)), y: area.y, w, h: area.h };
+}
+
+/** Whether a point lies in the area, with `marginX` and `marginY` added on each side. */
+export function inArea(area: Area, point: Point, marginX = 0, marginY = 0): boolean {
+  return Math.abs(point.x - area.x) < area.w / 2 + marginX && Math.abs(point.y - area.y) < area.h / 2 + marginY;
+}
+
+/**
+ * A place for a new button that is not on another one, and not under a touch
+ * area, where it could not be pressed.
+ */
+export function freeSpot(taken: Point[], sideways: boolean, areas: Area[] = []): Point {
   const [rows, columns, gapX, gapY] = sideways
     ? [[50, 30, 70, 88, 12], [30, 70, 20, 80, 40, 60, 10, 90], 9, 18]
     : [[40, 25, 60, 10, 75, 90], [50, 30, 70, 10, 90], 15, 13];
   for (const y of rows) {
     for (const x of columns) {
+      if (areas.some((area) => inArea(area, { x, y }, gapX / 2, gapY / 2))) continue;
       if (taken.every((other) => Math.abs(other.x - x) >= gapX || Math.abs(other.y - y) >= gapY)) return { x, y };
     }
   }
   return { x: 50, y: 50 };
 }
+
+/** A new touch area: the middle of the screen, clear of the corners where buttons sit. */
+export const touchAreaSpot = (sideways: boolean): Area =>
+  sideways ? { x: 55, y: 50, w: 40, h: 60 } : { x: 50, y: 30, w: 56, h: 30 };
 
 /**
  * A place for a new joystick: low on the left, where a thumb rests, or on the

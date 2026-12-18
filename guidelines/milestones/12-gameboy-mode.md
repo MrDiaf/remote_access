@@ -3,7 +3,8 @@
 ## Objective
 
 On a phone, control the Moonlight stream with a pad: a touchpad that moves the
-cursor, with keyboard and mouse buttons and joysticks the user places on it. Sideways, the pad
+cursor, with keyboard and mouse buttons, joysticks, and touch areas the user
+places on it. Sideways, the pad
 lies over the full-screen stream; upright, it is below the stream. Layouts are
 saved as named profiles.
 
@@ -13,7 +14,10 @@ over the stream, as in Remote Play, to see more of it (1.4.0). Then: the setting
 bar covered the top-corner buttons while editing, and the buttons needed an
 opacity slider (1.5.0). 2026-12-18: other kinds of controls, starting with a
 joystick whose rim is divided among a chosen number of keys, that can be turned,
-and that holds both keys when pushed between two (1.6.0).
+and that holds both keys when pushed between two (1.6.0). Then: a "touch area",
+a rectangle for moving the cursor, because a thumb that moved the cursor
+sometimes landed on a button and pressed it; a touch that starts in the area
+must not press any button (1.7.0).
 
 ## Existing-state check
 
@@ -67,6 +71,17 @@ game-controller device, macros, and the deprecated TUI.
   its rim; other fingers on it are ignored. It sends keys, not a game
   controller. New joysticks go low on the left (or right, if the left has one),
   which sideways is clear of the edit panel's middle.
+- A touch area (`kind: "touch"`) is also in `buttons`. It has a middle (`x`,
+  `y`) and a size (`w`, `h`, 5-100) in percent, and its own sideways rectangle
+  in `wide`; without one, `areaOf` keeps the middle's distance to the nearest
+  side and halves the width. While playing it has no handlers: touches on it
+  bubble to the pad, which is the touchpad anyway, and it lies above the
+  buttons (`z-index`), so a button under it cannot be pressed by a touch that
+  starts there. A finger that slides off any part of the pad onto a button
+  never pressed it (touch pointers stay with the element they started on);
+  the area is for a thumb that lands slightly off when it touches down again.
+  While editing the buttons lie on top, so they can still be picked; those
+  under an area are dashed, and `freeSpot` keeps new buttons out of areas.
 - The pad calls `preventDefault` on `touchstart`; otherwise Chrome takes a flick
   for a fling and swallows the next tap.
 - Profiles are in `gamepad.json` in the backend data volume, not in the
@@ -83,7 +98,8 @@ game-controller device, macros, and the deprecated TUI.
 - [x] Sideways, the pad lies over a full-screen stream, and layouts saved upright carry over without overlaps
 - [x] Sideways, the settings bar can be dragged off any button, and each profile has its own button opacity
 - [x] A joystick holds the key it points at and both keys between two; it can be added, moved, resized, turned, given 2-8 keys, and saved
-- [ ] User plays a game with it on a real phone (1.3.0 and 1.4.0 tried and liked; 1.5.0 and the 1.6.0 joystick still to confirm)
+- [x] A touch area only moves the cursor: a touch that starts in it presses no button, also one under it; it can be added, moved, resized, and saved
+- [ ] User plays a game with it on a real phone (1.3.0 and 1.4.0 tried and liked; 1.5.0, the 1.6.0 joystick, and the 1.7.0 touch area still to confirm)
 
 ## Verification
 
@@ -118,5 +134,16 @@ game-controller device, macros, and the deprecated TUI.
   page hide let go, a tap on the stick never clicks, buttons still work. The
   editor with 8 keys fits at 390x780, 360x640, 320x568, 800x360, 915x412,
   667x375, and 667x320 without overflow or JS errors.
+- 2026-12-18 (1.7.0): backend tests 99 OK (2 skipped), frontend build and 33
+  tests OK, in throwaway images. Headless Chromium (Playwright 1.49.1 image)
+  with CDP multi-touch, the built page, and a fake API and stream page, 35
+  checks: add a touch area, drag it, resize it by its corner (top left stays,
+  never below 10%, up to the pad's edges), a new button lands outside it, a
+  button dragged under it is dashed and can still be picked, save, reload;
+  while playing, a touch on a covered button only moves the cursor, a tap there
+  is a left click, sliding from the area onto a button presses nothing, a
+  button outside works while another finger aims in the area. The editor fits
+  at 390x780, 360x640, 320x568, 915x412, 667x375, and 667x320 with no JS
+  errors, and the backend accepts the layout the page saved.
 - Not tested: a real Sunshine stream, a real phone, and iPhone Safari (which has
   no fullscreen for pages, so its bars stay visible).

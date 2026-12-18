@@ -4,13 +4,16 @@ import { beforeEach, test } from 'node:test';
 import {
   HeldKeys,
   Touchpad,
+  areaOf,
   freeSpot,
   holdStick,
+  inArea,
   keyGroups,
   keyLabel,
   placeOf,
   stickDirections,
-  stickSpot
+  stickSpot,
+  touchAreaSpot
 } from '../src/gamepad.ts';
 
 let sent;
@@ -136,6 +139,37 @@ test('new buttons do not land on each other', () => {
     const taken = [];
     for (let i = 0; i < 12; i += 1) taken.push(freeSpot(taken, sideways));
     assert.equal(new Set(taken.map(({ x, y }) => `${x},${y}`)).size, 12);
+  }
+});
+
+test('a touch area keeps its own sideways place, or halves its width towards the nearest side', () => {
+  const area = { x: 30, y: 40, w: 40, h: 20 };
+  assert.deepEqual(areaOf(area, false), area);
+  assert.deepEqual(areaOf({ ...area, wide: null }, true), { x: 15, y: 40, w: 20, h: 20 });
+  assert.deepEqual(areaOf({ x: 80, y: 40, w: 60, h: 20 }, true), { x: 85, y: 40, w: 30, h: 20 });
+  // Still inside the pad.
+  assert.deepEqual(areaOf({ x: 10, y: 40, w: 60, h: 20 }, true), { x: 15, y: 40, w: 30, h: 20 });
+  const wide = { x: 55, y: 50, w: 40, h: 60 };
+  assert.deepEqual(areaOf({ ...area, wide }, true), wide);
+});
+
+test('a point is in a touch area up to its edges, plus a margin', () => {
+  const area = { x: 50, y: 50, w: 20, h: 10 };
+  assert.ok(inArea(area, { x: 59, y: 54 }));
+  assert.ok(!inArea(area, { x: 61, y: 50 }));
+  assert.ok(!inArea(area, { x: 50, y: 56 }));
+  assert.ok(inArea(area, { x: 61, y: 56 }, 2, 2));
+});
+
+test('new buttons do not land under a touch area', () => {
+  for (const sideways of [false, true]) {
+    const area = touchAreaSpot(sideways);
+    const taken = [];
+    for (let i = 0; i < 10; i += 1) {
+      const spot = freeSpot(taken, sideways, [area]);
+      assert.ok(!inArea(area, spot), `${JSON.stringify(spot)} is under ${JSON.stringify(area)}`);
+      taken.push(spot);
+    }
   }
 });
 

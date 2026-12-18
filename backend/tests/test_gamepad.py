@@ -50,6 +50,13 @@ class GamepadTest(unittest.TestCase):
         self.assertEqual((button.kind, button.code), ("button", "KeyQ"))
         self.assertEqual((joystick.kind, joystick.codes, joystick.rotation), ("joystick", stick["codes"], 45))
 
+    def test_touch_areas_are_kept_next_to_buttons(self):
+        area = {"kind": "touch", "x": 60, "y": 40, "w": 50, "h": 30, "wide": {"x": 55, "y": 50, "w": 40, "h": 60}}
+        gamepad.save(GamepadProfiles.model_validate(profiles(buttons=[{"code": "KeyQ", "x": 1, "y": 1}, area])))
+        button, touch = gamepad.load().profiles[0].buttons
+        self.assertEqual(button.code, "KeyQ")
+        self.assertEqual((touch.kind, touch.w, touch.h, touch.wide.w), ("touch", 50, 30, 40))
+
     def test_unreadable_file_is_kept(self):
         self.store.parent.mkdir()
         self.store.write_text("{broken")
@@ -73,6 +80,11 @@ class GamepadTest(unittest.TestCase):
             profiles(buttons=[{"kind": "joystick", "codes": ["KeyW", "KeyS"], "rotation": 360, "x": 1, "y": 1}]),
             profiles(buttons=[{"kind": "joystick", "code": "KeyW", "x": 1, "y": 1}]),
             profiles(buttons=[{"kind": "lever", "code": "KeyW", "x": 1, "y": 1}]),
+            profiles(buttons=[{"kind": "touch", "x": 50, "y": 50}]),
+            profiles(buttons=[{"kind": "touch", "x": 50, "y": 50, "w": 2, "h": 30}]),
+            profiles(buttons=[{"kind": "touch", "x": 50, "y": 50, "w": 30, "h": 101}]),
+            profiles(buttons=[{"kind": "touch", "x": 50, "y": 50, "w": 30, "h": 30, "wide": {"x": 1, "y": 1}}]),
+            profiles(buttons=[{"x": 50, "y": 50, "w": 30, "h": 30}]),
         ]
         for case in bad:
             with self.subTest(case=case), self.assertRaises(ValidationError):

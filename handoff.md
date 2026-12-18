@@ -156,8 +156,11 @@ internal input object through the same-origin frame, so recheck
 the bar blocked the top-corner buttons. 1.6.0 added joysticks (user request: more
 kinds of controls, a joystick first): 2-8 keys round the rim, turnable, holding
 both keys when pushed between two; they are kept in the profile's `buttons`
-list with `kind: "joystick"`. The user tried 1.3.0 and 1.4.0 on the phone
-(Android) and liked them; 1.5.0 and 1.6.0 are unconfirmed.
+list with `kind: "joystick"`. 1.7.0 added touch areas (`kind: "touch"`, same
+list): rectangles that only move the cursor and lie over the buttons while
+playing, because a thumb aiming near a button sometimes landed on it. The user
+tried 1.3.0 and 1.4.0 on the phone (Android) and liked them; 1.5.0, 1.6.0, and
+1.7.0 are unconfirmed.
 
 The next unfinished areas are:
 
