@@ -1,6 +1,6 @@
 # Agent Handoff
 
-Last refreshed: 2026-12-17
+Last refreshed: 2026-12-18
 
 ## Why This File Exists
 
@@ -153,8 +153,11 @@ backend data volume (`GET`/`PUT /api/gamepad`). It calls Moonlight-Web's
 internal input object through the same-origin frame, so recheck
 `frontend/src/gamepad.ts` whenever the pinned `moonlight-web` image changes.
 1.5.0 added a draggable settings bar and a per-profile button opacity, because
-the bar blocked the top-corner buttons. The user tried 1.3.0 and 1.4.0 on the phone
-(Android) and liked them; 1.5.0 is unconfirmed.
+the bar blocked the top-corner buttons. 1.6.0 added joysticks (user request: more
+kinds of controls, a joystick first): 2-8 keys round the rim, turnable, holding
+both keys when pushed between two; they are kept in the profile's `buttons`
+list with `kind: "joystick"`. The user tried 1.3.0 and 1.4.0 on the phone
+(Android) and liked them; 1.5.0 and 1.6.0 are unconfirmed.
 
 The next unfinished areas are:
 

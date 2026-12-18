@@ -2202,6 +2202,68 @@ button.usageRow:hover:not(:disabled) {
   box-shadow: 0 0 0 4px var(--focus-ring);
 }
 
+/* A joystick: a ring with its keys around the rim and a knob under the finger. */
+.padStick {
+  padding: 0;
+}
+
+.padStickKnob {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 42%;
+  height: 42%;
+  background: color-mix(in srgb, var(--pad-button-line) min(100%, var(--pad-opacity) * 1.25), transparent);
+  border-radius: 50%;
+  /* --stick-x and -y run from -1 to 1; at 1 the knob touches the rim. */
+  transform: translate(calc(-50% + var(--stick-x) * 69%), calc(-50% + var(--stick-y) * 69%));
+}
+
+.padStickKnob.held {
+  background: var(--primary);
+}
+
+.padStickKey {
+  position: absolute;
+  padding: 1px 4px;
+  border-radius: 6px;
+  font-size: min(0.8rem, 3.2cqh, 3.4cqw);
+  white-space: nowrap;
+  transform: translate(-50%, -50%);
+}
+
+.padStickKey.held {
+  color: var(--on-primary);
+  background: var(--primary);
+}
+
+.padStickKeys {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(72px, 1fr));
+  gap: 6px;
+}
+
+.padStickKeys label {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.padStickKeys select {
+  flex: 1;
+  min-width: 0;
+  padding: 0 0 0 6px;
+}
+
+.padStickArrow {
+  color: var(--muted);
+  font-weight: 800;
+}
+
+.padTurn {
+  min-width: 7.5ch;
+}
+
 /* Covers the stream while editing, so the pad keeps its real size. */
 .padEditor {
   grid-area: frame;

@@ -1,8 +1,19 @@
 import { Check, LogOut, Menu, Move, Pencil, Plus, Trash2, X } from 'lucide-react';
 import { type CSSProperties, type PointerEvent, type RefObject, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 
-import { ApiError, api, type GamepadButton, type GamepadProfile } from '../api/client';
-import { HeldKeys, type StreamInput, Touchpad, freeSpot, keyGroups, keyLabel, placeOf } from '../gamepad';
+import { ApiError, api, type GamepadControl, type GamepadJoystick, type GamepadProfile } from '../api/client';
+import {
+  HeldKeys,
+  type StreamInput,
+  Touchpad,
+  freeSpot,
+  holdStick,
+  keyGroups,
+  keyLabel,
+  placeOf,
+  stickDirections,
+  stickSpot
+} from '../gamepad';
 
 type GameboyPadProps = {
   frameRef: RefObject<HTMLIFrameElement | null>;
@@ -22,11 +33,37 @@ type MoonlightWindow = Window & {
 };
 
 const PROFILE_KEY = 'scp.gamepad.profile';
-const SIZES: Record<GamepadButton['size'], { px: number; label: string }> = {
-  s: { px: 48, label: 'Small' },
-  m: { px: 60, label: 'Medium' },
-  l: { px: 80, label: 'Large' }
+// Pixels across, for a button and for a joystick.
+const SIZES: Record<GamepadControl['size'], { px: number; stick: number; label: string }> = {
+  s: { px: 48, stick: 110, label: 'Small' },
+  m: { px: 60, stick: 140, label: 'Medium' },
+  l: { px: 80, stick: 170, label: 'Large' }
 };
+
+// The "Add" list's value for a joystick. Key codes start with a capital letter.
+const ADD_JOYSTICK = 'joystick';
+// A joystick's keys, clockwise from the top. New directions get the first one it does not use yet.
+const STICK_KEYS = ['KeyW', 'KeyD', 'KeyS', 'KeyA', 'KeyQ', 'KeyE', 'KeyZ', 'KeyC'];
+const STICK_COUNTS = [2, 3, 4, 5, 6, 7, 8];
+
+function withCount(codes: string[], count: number) {
+  const next = codes.slice(0, count);
+  for (const code of STICK_KEYS) if (next.length < count && !next.includes(code)) next.push(code);
+  return next;
+}
+
+// Degrees clockwise from the top that a joystick's direction points to.
+const stickAngle = (stick: GamepadJoystick, index: number) => stick.rotation + (index * 360) / stick.codes.length;
+
+const keyOptions = keyGroups.map((group) => (
+  <optgroup key={group.name} label={group.name}>
+    {group.keys.map(([code, label]) => (
+      <option key={code} value={code}>
+        {label}
+      </option>
+    ))}
+  </optgroup>
+));
 
 function readProfileId() {
   try {
@@ -71,40 +108,66 @@ function claimTouches(element: HTMLElement | null) {
 // crypto.randomUUID needs HTTPS, which this dashboard does not have.
 const newId = () => `p${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 
-type PadButtonProps = {
-  button: GamepadButton;
+type PadControlProps = {
+  control: GamepadControl;
   place: { x: number; y: number };
   editing: boolean;
   selected: boolean;
-  onPress: (finger: number) => void;
-  onRelease: (finger: number) => void;
+  keys: HeldKeys;
   onSelect: () => void;
   onMove: (x: number, y: number) => void;
 };
 
-function PadButton({ button, place, editing, selected, onPress, onRelease, onSelect, onMove }: PadButtonProps) {
+/** A button, held for as long as a finger is on it, or a joystick. While editing, either is dragged. */
+function PadControl({ control, place, editing, selected, keys, onSelect, onMove }: PadControlProps) {
   const [pressed, setPressed] = useState(false);
+  // A joystick's knob, in radii from the middle, and the directions it holds.
+  const [stick, setStick] = useState<{ x: number; y: number; directions: number[] } | null>(null);
+  // A joystick follows one finger; others on it are ignored.
+  const fingerRef = useRef<number | null>(null);
   const dragRef = useRef<{ clientX: number; clientY: number; x: number; y: number } | null>(null);
-  const { px } = SIZES[button.size];
+  const isStick = control.kind === 'joystick';
+  const px = isStick ? SIZES[control.size].stick : SIZES[control.size].px;
   // Full size on a normal phone, smaller when the pad itself is small.
   const size = `min(${px}px, ${px * 0.225}cqh, ${px * 0.27}cqw)`;
   const inside = (percent: number) => `clamp(${size} / 2, ${percent}%, 100% - ${size} / 2)`;
 
+  function steer(event: PointerEvent<HTMLButtonElement>) {
+    if (control.kind !== 'joystick') return;
+    const rect = event.currentTarget.getBoundingClientRect();
+    const radius = rect.width / 2;
+    const x = (event.clientX - rect.left - radius) / radius;
+    const y = (event.clientY - rect.top - radius) / radius;
+    const directions = stickDirections(control.codes.length, control.rotation, x, y);
+    holdStick(keys, event.pointerId, control.codes, directions);
+    // The knob stops at the rim; the finger may go further.
+    const reach = Math.max(1, Math.hypot(x, y));
+    setStick({ x: x / reach, y: y / reach, directions });
+  }
+
   function handleDown(event: PointerEvent<HTMLButtonElement>) {
     event.stopPropagation();
     event.preventDefault();
+    if (isStick && !editing && fingerRef.current !== null) return;
     event.currentTarget.setPointerCapture(event.pointerId);
     if (editing) {
       dragRef.current = { clientX: event.clientX, clientY: event.clientY, x: place.x, y: place.y };
       onSelect();
+    } else if (control.kind === 'joystick') {
+      fingerRef.current = event.pointerId;
+      steer(event);
     } else {
       setPressed(true);
-      onPress(event.pointerId);
+      keys.press(event.pointerId, control.code);
     }
   }
 
   function handleMove(event: PointerEvent<HTMLButtonElement>) {
     event.stopPropagation();
+    if (!editing && event.pointerId === fingerRef.current) {
+      steer(event);
+      return;
+    }
     const drag = dragRef.current;
     const pad = event.currentTarget.parentElement?.getBoundingClientRect();
     if (!drag || !pad) return;
@@ -118,14 +181,22 @@ function PadButton({ button, place, editing, selected, onPress, onRelease, onSel
   function handleEnd(event: PointerEvent<HTMLButtonElement>) {
     event.stopPropagation();
     dragRef.current = null;
-    setPressed(false);
-    onRelease(event.pointerId);
+    if (control.kind === 'joystick') {
+      if (event.pointerId !== fingerRef.current) return;
+      fingerRef.current = null;
+      holdStick(keys, event.pointerId, control.codes, []);
+      setStick(null);
+    } else {
+      setPressed(false);
+      keys.release(event.pointerId);
+    }
   }
 
   return (
     <button
       type="button"
-      className={`padButton${pressed ? ' pressed' : ''}${selected ? ' selected' : ''}`}
+      className={`padButton${isStick ? ' padStick' : ''}${pressed ? ' pressed' : ''}${selected ? ' selected' : ''}`}
+      aria-label={control.kind === 'joystick' ? `Joystick: ${control.codes.map(keyLabel).join(', ')}` : undefined}
       style={{
         width: size,
         height: size,
@@ -138,7 +209,28 @@ function PadButton({ button, place, editing, selected, onPress, onRelease, onSel
       onPointerCancel={(event) => event.stopPropagation()}
       onLostPointerCapture={handleEnd}
     >
-      {keyLabel(button.code)}
+      {control.kind === 'joystick' ? (
+        <>
+          <span
+            className={stick?.directions.length ? 'padStickKnob held' : 'padStickKnob'}
+            style={{ '--stick-x': stick?.x ?? 0, '--stick-y': stick?.y ?? 0 } as CSSProperties}
+          />
+          {control.codes.map((code, index) => {
+            const angle = (stickAngle(control, index) * Math.PI) / 180;
+            return (
+              <span
+                key={index}
+                className={stick?.directions.includes(index) ? 'padStickKey held' : 'padStickKey'}
+                style={{ left: `${50 + Math.sin(angle) * 34}%`, top: `${50 - Math.cos(angle) * 34}%` }}
+              >
+                {keyLabel(code)}
+              </span>
+            );
+          })}
+        </>
+      ) : (
+        keyLabel(control.code)
+      )}
     </button>
   );
 }
@@ -214,7 +306,7 @@ export function GameboyPad({ frameRef, streamUrl, onExit }: GameboyPadProps) {
   const folded = sideways && showPad && !editing && !menuOpen;
   // With the menu open, touches go to Moonlight, so its own side menu works.
   const paused = sideways && menuOpen && !editing;
-  const selectedButton = selected === null ? undefined : profile?.buttons[selected];
+  const selectedControl = selected === null ? undefined : profile?.buttons[selected];
 
   const { keys, pad } = useMemo(() => {
     const getInput = () => {
@@ -328,13 +420,23 @@ export function GameboyPad({ frameRef, streamUrl, onExit }: GameboyPadProps) {
     setDraft((current) => current && current.map((item) => (item.id === profile.id ? { ...item, ...change } : item)));
   }
 
-  function changeButton(index: number, change: Partial<GamepadButton>) {
-    changeProfile({ buttons: profile.buttons.map((item, i) => (i === index ? { ...item, ...change } : item)) });
+  function changeControl(index: number, change: Partial<GamepadJoystick>) {
+    changeProfile({
+      buttons: profile.buttons.map((item, i) => (i === index ? ({ ...item, ...change } as GamepadControl) : item))
+    });
   }
 
-  function addButton(code: string) {
-    const spot = (wide: boolean) => freeSpot(profile.buttons.map((item) => placeOf(item, wide)), wide);
-    changeProfile({ buttons: [...profile.buttons, { code, ...spot(false), wide: spot(true), size: 'm' }] });
+  function addControl(value: string) {
+    const stick = value === ADD_JOYSTICK;
+    const spot = (wide: boolean) => {
+      const taken = profile.buttons.filter((item) => !stick || item.kind === 'joystick').map((item) => placeOf(item, wide));
+      return stick ? stickSpot(taken, wide) : freeSpot(taken, wide);
+    };
+    const place = { ...spot(false), wide: spot(true), size: 'm' as const };
+    const control: GamepadControl = stick
+      ? { kind: 'joystick', codes: withCount([], 4), rotation: 0, ...place }
+      : { code: value, ...place };
+    changeProfile({ buttons: [...profile.buttons, control] });
     setSelected(profile.buttons.length);
   }
 
@@ -425,31 +527,26 @@ export function GameboyPad({ frameRef, streamUrl, onExit }: GameboyPadProps) {
                 aria-label="Add a button"
                 value=""
                 disabled={profile.buttons.length >= 60}
-                onChange={(event) => addButton(event.target.value)}
+                onChange={(event) => addControl(event.target.value)}
               >
                 <option value="" disabled>
                   + Add a button…
                 </option>
-                {keyGroups.map((group) => (
-                  <optgroup key={group.name} label={group.name}>
-                    {group.keys.map(([code, label]) => (
-                      <option key={code} value={code}>
-                        {label}
-                      </option>
-                    ))}
-                  </optgroup>
-                ))}
+                <optgroup label="Joystick">
+                  <option value={ADD_JOYSTICK}>Joystick (W A S D)</option>
+                </optgroup>
+                {keyOptions}
               </select>
-              {selected !== null && selectedButton ? (
+              {selected !== null && selectedControl ? (
                 <div className="padEditorRow">
-                  <div className="segmentedControl" role="group" aria-label="Button size">
-                    {(Object.keys(SIZES) as Array<GamepadButton['size']>).map((size) => (
+                  <div className="segmentedControl" role="group" aria-label="Size">
+                    {(Object.keys(SIZES) as Array<GamepadControl['size']>).map((size) => (
                       <button
                         key={size}
-                        className={selectedButton.size === size ? 'segmentedButton active' : 'segmentedButton'}
+                        className={selectedControl.size === size ? 'segmentedButton active' : 'segmentedButton'}
                         type="button"
-                        aria-pressed={selectedButton.size === size}
-                        onClick={() => changeButton(selected, { size })}
+                        aria-pressed={selectedControl.size === size}
+                        onClick={() => changeControl(selected, { size })}
                       >
                         {SIZES[size].label}
                       </button>
@@ -458,7 +555,7 @@ export function GameboyPad({ frameRef, streamUrl, onExit }: GameboyPadProps) {
                   <button
                     className="button danger"
                     type="button"
-                    aria-label={`Remove ${keyLabel(selectedButton.code)}`}
+                    aria-label={`Remove ${selectedControl.kind === 'joystick' ? 'the joystick' : keyLabel(selectedControl.code)}`}
                     onClick={() => {
                       changeProfile({ buttons: profile.buttons.filter((_, i) => i !== selected) });
                       setSelected(null);
@@ -468,8 +565,66 @@ export function GameboyPad({ frameRef, streamUrl, onExit }: GameboyPadProps) {
                   </button>
                 </div>
               ) : (
-                <small>Drag a button to move it. Tap it to change its size or remove it.</small>
+                <small>Drag a button or joystick to move it. Tap it to change or remove it.</small>
               )}
+              {selected !== null && selectedControl?.kind === 'joystick' ? (
+                <>
+                  <div className="padEditorRow">
+                    <label className="padSlider">
+                      Keys
+                      <select
+                        aria-label="Number of keys on the joystick"
+                        value={selectedControl.codes.length}
+                        onChange={(event) =>
+                          changeControl(selected, { codes: withCount(selectedControl.codes, Number(event.target.value)) })
+                        }
+                      >
+                        {STICK_COUNTS.map((count) => (
+                          <option key={count} value={count}>
+                            {count}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <label className="padSlider">
+                      <span className="padTurn">Turn {selectedControl.rotation}°</span>
+                      <input
+                        aria-label="Turn the joystick's keys"
+                        type="range"
+                        min="0"
+                        max="355"
+                        step="5"
+                        value={selectedControl.rotation}
+                        onChange={(event) => changeControl(selected, { rotation: Number(event.target.value) })}
+                      />
+                    </label>
+                  </div>
+                  <div className="padStickKeys">
+                    {selectedControl.codes.map((code, index) => (
+                      <label key={index}>
+                        <span
+                          className="padStickArrow"
+                          style={{ transform: `rotate(${stickAngle(selectedControl, index)}deg)` }}
+                          aria-hidden="true"
+                        >
+                          ↑
+                        </span>
+                        <select
+                          aria-label={`Joystick key ${index + 1}, clockwise from the top`}
+                          value={code}
+                          onChange={(event) =>
+                            changeControl(selected, {
+                              codes: selectedControl.codes.map((item, i) => (i === index ? event.target.value : item))
+                            })
+                          }
+                        >
+                          {keyOptions}
+                        </select>
+                      </label>
+                    ))}
+                  </div>
+                </>
+              ) : null}
               <div className="padEditorRow">
                 <label className="padSlider">
                   Speed
@@ -565,16 +720,15 @@ export function GameboyPad({ frameRef, streamUrl, onExit }: GameboyPadProps) {
           onContextMenu={(event) => event.preventDefault()}
         >
           {profile?.buttons.map((button, index) => (
-            <PadButton
+            <PadControl
               key={`${profile.id}-${index}`}
-              button={button}
+              control={button}
               place={placeOf(button, sideways)}
               editing={editing}
               selected={editing && selected === index}
-              onPress={(finger) => keys.press(finger, button.code)}
-              onRelease={(finger) => keys.release(finger)}
+              keys={keys}
               onSelect={() => setSelected(index)}
-              onMove={(x, y) => changeButton(index, sideways ? { wide: { x, y } } : { x, y })}
+              onMove={(x, y) => changeControl(index, sideways ? { wide: { x, y } } : { x, y })}
             />
           ))}
         </div>

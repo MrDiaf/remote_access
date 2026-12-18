@@ -43,6 +43,13 @@ class GamepadTest(unittest.TestCase):
         gamepad.save(GamepadProfiles.model_validate(profiles(opacity=75)))
         self.assertEqual(gamepad.load().profiles[0].opacity, 75)
 
+    def test_joysticks_are_kept_next_to_buttons(self):
+        stick = {"kind": "joystick", "codes": ["KeyW", "KeyD", "KeyS", "KeyA"], "rotation": 45, "x": 20, "y": 70}
+        gamepad.save(GamepadProfiles.model_validate(profiles(buttons=[{"code": "KeyQ", "x": 1, "y": 1}, stick])))
+        button, joystick = gamepad.load().profiles[0].buttons
+        self.assertEqual((button.kind, button.code), ("button", "KeyQ"))
+        self.assertEqual((joystick.kind, joystick.codes, joystick.rotation), ("joystick", stick["codes"], 45))
+
     def test_unreadable_file_is_kept(self):
         self.store.parent.mkdir()
         self.store.write_text("{broken")
@@ -60,6 +67,12 @@ class GamepadTest(unittest.TestCase):
             profiles(buttons=[{"code": "Key Q<", "x": 1, "y": 1}]),
             profiles(buttons=[{"code": "KeyQ", "x": 101, "y": 1}]),
             profiles(buttons=[{"code": "KeyQ", "x": 1, "y": 1, "wide": {"x": 1, "y": -1}}]),
+            profiles(buttons=[{"kind": "joystick", "codes": ["KeyW"], "x": 1, "y": 1}]),
+            profiles(buttons=[{"kind": "joystick", "codes": ["KeyW"] * 9, "x": 1, "y": 1}]),
+            profiles(buttons=[{"kind": "joystick", "codes": ["KeyW", "Key W"], "x": 1, "y": 1}]),
+            profiles(buttons=[{"kind": "joystick", "codes": ["KeyW", "KeyS"], "rotation": 360, "x": 1, "y": 1}]),
+            profiles(buttons=[{"kind": "joystick", "code": "KeyW", "x": 1, "y": 1}]),
+            profiles(buttons=[{"kind": "lever", "code": "KeyW", "x": 1, "y": 1}]),
         ]
         for case in bad:
             with self.subTest(case=case), self.assertRaises(ValidationError):

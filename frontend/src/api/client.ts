@@ -287,8 +287,7 @@ export class ApiError extends Error {
   }
 }
 
-export type GamepadButton = {
-  code: string;
+type GamepadPlaced = {
   x: number;
   y: number;
   size: 's' | 'm' | 'l';
@@ -296,13 +295,29 @@ export type GamepadButton = {
   wide?: { x: number; y: number } | null;
 };
 
+export type GamepadButton = GamepadPlaced & {
+  // Missing on buttons saved before joysticks existed.
+  kind?: 'button';
+  code: string;
+};
+
+export type GamepadJoystick = GamepadPlaced & {
+  kind: 'joystick';
+  // One key per direction, clockwise from the top; see stickDirections in gamepad.ts.
+  codes: string[];
+  // Degrees clockwise, 0-359.
+  rotation: number;
+};
+
+export type GamepadControl = GamepadButton | GamepadJoystick;
+
 export type GamepadProfile = {
   id: string;
   name: string;
   sensitivity: number;
   // How solid the buttons are, 10-100.
   opacity: number;
-  buttons: GamepadButton[];
+  buttons: GamepadControl[];
 };
 
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {

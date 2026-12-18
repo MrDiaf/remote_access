@@ -144,7 +144,8 @@ Status: implemented; waiting for confirmation on the real server.
 - [x] Portrait and landscape phone layouts fit without overflow
 - [x] Sideways, the pad lies over a full-screen stream, and layouts saved upright carry over without overlaps
 - [x] Sideways, the settings bar can be dragged off any button, and each profile has its own button opacity
-- [ ] User plays a game with it on a real phone (1.3.0 and 1.4.0 tried and liked; 1.5.0 still to confirm)
+- [x] A joystick holds the key it points at and both keys between two; it can be added, moved, resized, turned, given 2-8 keys, and saved
+- [ ] User plays a game with it on a real phone (1.3.0 and 1.4.0 tried and liked; 1.5.0 and the 1.6.0 joystick still to confirm)
 
 ## Backlog (no milestone file yet)
 

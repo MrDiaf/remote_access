@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
@@ -379,13 +379,30 @@ class GamepadPoint(BaseModel):
     y: float = Field(ge=0, le=100)
 
 
-class GamepadButton(GamepadPoint):
-    # A KeyboardEvent.code such as KeyQ, or MouseLeft, MouseMiddle, MouseRight.
-    code: str = Field(pattern=r"^[A-Za-z0-9]{1,32}$")
+# A KeyboardEvent.code such as KeyQ, or MouseLeft, MouseMiddle, MouseRight.
+GamepadKey = Annotated[str, Field(pattern=r"^[A-Za-z0-9]{1,32}$")]
+
+
+class GamepadControl(GamepadPoint):
     # Its place over the stream with the phone sideways. Without one, the
     # browser works it out from x and y, which are for the upright phone.
     wide: GamepadPoint | None = None
     size: Literal["s", "m", "l"] = "m"
+
+
+class GamepadButton(GamepadControl):
+    # Buttons saved before joysticks existed have no kind.
+    kind: Literal["button"] = "button"
+    code: GamepadKey
+
+
+class GamepadJoystick(GamepadControl):
+    kind: Literal["joystick"]
+    # One key per direction, clockwise from the top. Pointing between two
+    # directions presses both.
+    codes: list[GamepadKey] = Field(min_length=2, max_length=8)
+    # Degrees clockwise that the directions are turned.
+    rotation: float = Field(default=0, ge=0, lt=360)
 
 
 class GamepadProfile(BaseModel):
@@ -397,7 +414,8 @@ class GamepadProfile(BaseModel):
     sensitivity: float = Field(default=2.5, ge=0.5, le=8)
     # How solid the buttons are, in percent.
     opacity: int = Field(default=40, ge=10, le=100)
-    buttons: list[GamepadButton] = Field(default=[], max_length=60)
+    # Joysticks are kept in the same list, so layouts saved before them still load.
+    buttons: list[GamepadButton | GamepadJoystick] = Field(default=[], max_length=60)
 
 
 class GamepadProfiles(BaseModel):

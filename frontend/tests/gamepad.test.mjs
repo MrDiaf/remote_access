@@ -1,7 +1,17 @@
 import assert from 'node:assert/strict';
 import { beforeEach, test } from 'node:test';
 
-import { HeldKeys, Touchpad, freeSpot, keyGroups, keyLabel, placeOf } from '../src/gamepad.ts';
+import {
+  HeldKeys,
+  Touchpad,
+  freeSpot,
+  holdStick,
+  keyGroups,
+  keyLabel,
+  placeOf,
+  stickDirections,
+  stickSpot
+} from '../src/gamepad.ts';
 
 let sent;
 let keys;
@@ -135,4 +145,69 @@ test('every offered key is unique and fits what the backend accepts', () => {
   assert.ok(codes.every((code) => /^[A-Za-z0-9]{1,32}$/.test(code)));
   assert.equal(keyLabel('KeyQ'), 'Q');
   assert.equal(keyLabel('Escape'), 'Esc');
+});
+
+// Up, right, down, and left on a screen, where y points down.
+const UP = [0, -1];
+const RIGHT = [1, 0];
+const DOWN = [0, 1];
+const LEFT = [-1, 0];
+const at = (degrees) => [Math.sin((degrees * Math.PI) / 180), -Math.cos((degrees * Math.PI) / 180)];
+
+test('a four-key joystick presses one key straight on and two in between', () => {
+  const pressed = (point) => stickDirections(4, 0, ...point);
+  assert.deepEqual([UP, RIGHT, DOWN, LEFT].map(pressed), [[0], [1], [2], [3]]);
+  assert.deepEqual([at(45), at(135), at(225), at(315)].map(pressed), [[0, 1], [1, 2], [2, 3], [0, 3]]);
+  // Each key owns 45 degrees alone, and each pair the 45 between them.
+  assert.deepEqual([at(20), at(25), at(65), at(70), at(-20), at(-25)].map(pressed), [[0], [0, 1], [0, 1], [1], [0], [0, 3]]);
+});
+
+test('the middle of a joystick presses nothing, the edge and beyond do', () => {
+  assert.deepEqual(stickDirections(4, 0, 0, 0), []);
+  assert.deepEqual(stickDirections(4, 0, 0, -0.2), []);
+  assert.deepEqual(stickDirections(4, 0, 0, -0.4), [0]);
+  assert.deepEqual(stickDirections(4, 0, 3, 0), [1]);
+});
+
+test('turning a joystick turns its directions', () => {
+  // Turned by 45 degrees, the first key points up and to the right.
+  assert.deepEqual(stickDirections(4, 45, ...at(45)), [0]);
+  assert.deepEqual(stickDirections(4, 45, ...UP), [0, 3]);
+  assert.deepEqual(stickDirections(4, 90, ...RIGHT), [0]);
+  assert.deepEqual(stickDirections(4, 350, ...UP), [0]);
+});
+
+test('joysticks with other numbers of keys split the circle evenly', () => {
+  assert.deepEqual([UP, RIGHT, DOWN, LEFT].map((point) => stickDirections(2, 90, ...point)), [[0, 1], [0], [0, 1], [1]]);
+  for (const count of [2, 3, 5, 6, 7, 8]) {
+    for (let key = 0; key < count; key += 1) {
+      const step = 360 / count;
+      assert.deepEqual(stickDirections(count, 10, ...at(10 + key * step)), [key]);
+      assert.deepEqual(stickDirections(count, 10, ...at(10 + (key + 0.5) * step)), [key, (key + 1) % count].sort());
+    }
+  }
+});
+
+test('sliding a joystick from W over the corner to D hands one key to the next', () => {
+  const codes = ['KeyW', 'KeyD', 'KeyS', 'KeyA'];
+  const steer = (point) => holdStick(keys, 1, codes, stickDirections(4, 0, ...point));
+  for (const point of [UP, at(10), at(45), RIGHT, RIGHT]) steer(point);
+  holdStick(keys, 1, codes, []);
+  assert.deepEqual(sent, [['down', 'KeyW', ''], ['down', 'KeyD', ''], ['up', 'KeyW', ''], ['up', 'KeyD', '']]);
+});
+
+test('a joystick and a button for the same key share it', () => {
+  keys.press(2, 'KeyW');
+  holdStick(keys, 1, ['KeyW', 'KeyS'], [0]);
+  holdStick(keys, 1, ['KeyW', 'KeyS'], [1]);
+  keys.release(2);
+  keys.releaseAll();
+  assert.deepEqual(sent, [['down', 'KeyW', ''], ['down', 'KeyS', ''], ['up', 'KeyW', ''], ['up', 'KeyS', '']]);
+});
+
+test('a new joystick goes low on the left, then on the right', () => {
+  assert.deepEqual(stickSpot([], true), { x: 15, y: 70 });
+  assert.deepEqual(stickSpot([], false), { x: 25, y: 70 });
+  assert.deepEqual(stickSpot([{ x: 20, y: 40 }], true), { x: 85, y: 70 });
+  assert.deepEqual(stickSpot([{ x: 80, y: 40 }], false), { x: 25, y: 70 });
 });

@@ -3,6 +3,17 @@
 The version lives in `VERSION`. The dashboard header and `GET /api/health`
 show the running version.
 
+## 1.6.0 — 2026-12-18
+
+### Added
+
+- **Gameboy mode, joysticks:** **Edit** → add **Joystick** puts a stick on the
+  pad, with 2 to 8 keys around its rim (W, D, S, A to start). Push it towards a
+  key to hold that key; push it between two keys to hold both, so W and D
+  together on the diagonal. The middle holds nothing, and lifting lets go of
+  everything. Each key can be changed, the number of keys set, and the whole
+  ring turned in steps of 5°. It is moved and resized like a button.
+
 ## 1.5.0 — 2026-12-17
 
 ### Added

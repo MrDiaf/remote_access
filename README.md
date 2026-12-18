@@ -436,14 +436,19 @@ the pad below it.
   and move with another finger.
 - A button stays pressed for as long as you touch it, so holding W and Shift
   while aiming works.
-- **Edit** adds, moves, resizes, and removes buttons, sets the cursor speed and
-  how see-through the buttons are, and creates, renames, or deletes profiles. Nothing changes until **Save**.
+- A **joystick** holds the key it is pushed towards, and both keys when it is
+  pushed between two, so a W/D/S/A stick also walks diagonally. It has 2 to 8
+  keys, clockwise from the top, and the ring can be turned. The middle holds
+  nothing. It follows one finger; aim with another on the touchpad meanwhile.
+- **Edit** adds, moves, resizes, and removes buttons and joysticks, sets a
+  joystick's keys and turn, the cursor speed, and how see-through the buttons
+  are, and creates, renames, or deletes profiles. Nothing changes until **Save**.
   Pick a profile from the list next to it. Upright and sideways are arranged
   separately. Sideways, drag **Move** when the bar covers a button.
 - Sideways, the menu button at the top holds Edit, the profiles, and Exit. While
   it is open the pad is paused, so you can reach Moonlight's own menu (the arrow
   on the left), for example for the phone keyboard. When the edit panel covers a
-  button, the arrows button moves the panel to the other side of the screen.
+  button, drag it away by **Move**.
 
 Profiles are saved on the server and shared by all your devices. If two devices
 edit at the same time, the last save wins. Streams opened in their own tab

@@ -3,7 +3,7 @@
 ## Objective
 
 On a phone, control the Moonlight stream with a pad: a touchpad that moves the
-cursor, with keyboard and mouse buttons the user places on it. Sideways, the pad
+cursor, with keyboard and mouse buttons and joysticks the user places on it. Sideways, the pad
 lies over the full-screen stream; upright, it is below the stream. Layouts are
 saved as named profiles.
 
@@ -11,7 +11,9 @@ User request, 2026-12-17: Moonlight's own touch controls are fine for ordinary
 tasks but too clunky for games. After trying 1.3.0 the same day: put the buttons
 over the stream, as in Remote Play, to see more of it (1.4.0). Then: the settings
 bar covered the top-corner buttons while editing, and the buttons needed an
-opacity slider (1.5.0).
+opacity slider (1.5.0). 2026-12-18: other kinds of controls, starting with a
+joystick whose rim is divided among a chosen number of keys, that can be turned,
+and that holds both keys when pushed between two (1.6.0).
 
 ## Existing-state check
 
@@ -54,6 +56,17 @@ game-controller device, macros, and the deprecated TUI.
   size or the phone turns. It is kept until Gameboy mode ends.
 - `opacity` (10-100, default 40) belongs to the profile. The letters and edges
   fade later than the fill, so faint buttons stay readable.
+- A joystick (`kind: "joystick"`) lives in the profile's `buttons` list, so
+  older layouts load unchanged; buttons saved before it have no `kind`. It has
+  2-8 `codes`, clockwise from the top, and a `rotation` in degrees.
+  `stickDirections` in `gamepad.ts` cuts the circle into twice as many equal
+  slices as keys: on a key's slice it holds that key, on the slice between two
+  it holds both (so W/D/S/A also walks diagonally). The inner 30% holds
+  nothing. With 2 keys, pushing across the line between them holds both.
+- A joystick follows the first finger on it until that finger lifts, also past
+  its rim; other fingers on it are ignored. It sends keys, not a game
+  controller. New joysticks go low on the left (or right, if the left has one),
+  which sideways is clear of the edit panel's middle.
 - The pad calls `preventDefault` on `touchstart`; otherwise Chrome takes a flick
   for a fling and swallows the next tap.
 - Profiles are in `gamepad.json` in the backend data volume, not in the
@@ -69,7 +82,8 @@ game-controller device, macros, and the deprecated TUI.
 - [x] Portrait and landscape phone layouts fit without overflow
 - [x] Sideways, the pad lies over a full-screen stream, and layouts saved upright carry over without overlaps
 - [x] Sideways, the settings bar can be dragged off any button, and each profile has its own button opacity
-- [ ] User plays a game with it on a real phone (1.3.0 and 1.4.0 tried and liked; 1.5.0 still to confirm)
+- [x] A joystick holds the key it points at and both keys between two; it can be added, moved, resized, turned, given 2-8 keys, and saved
+- [ ] User plays a game with it on a real phone (1.3.0 and 1.4.0 tried and liked; 1.5.0 and the 1.6.0 joystick still to confirm)
 
 ## Verification
 
@@ -93,5 +107,16 @@ game-controller device, macros, and the deprecated TUI.
   follows the finger and stays on screen, every button can be reached, a
   top-corner button can be dragged, Save works right after a flick of the bar,
   opacity is previewed, saved for one profile only, and dropped by Cancel.
+- 2026-12-18 (1.6.0): backend tests 98 OK (2 skipped), frontend 30 OK, and the
+  backend accepts the exact layout the page saved. Headless Chromium (throwaway
+  Playwright container) with CDP multi-touch, the built page, and a fake API and
+  stream page, 42 checks: add a joystick, 8 and back to 4 keys, pick a key, turn
+  45° (first key moves to up-right), drag, resize, save, reload; while playing,
+  the middle holds nothing, up holds W, up-right adds D, right lets go of W,
+  past the rim holds on, a jump to the left swaps D for A, a second finger on
+  the stick is ignored, a finger on the touchpad aims meanwhile, lifting and
+  page hide let go, a tap on the stick never clicks, buttons still work. The
+  editor with 8 keys fits at 390x780, 360x640, 320x568, 800x360, 915x412,
+  667x375, and 667x320 without overflow or JS errors.
 - Not tested: a real Sunshine stream, a real phone, and iPhone Safari (which has
   no fullscreen for pages, so its bars stay visible).

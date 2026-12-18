@@ -75,6 +75,37 @@ export function freeSpot(taken: Point[], sideways: boolean): Point {
   return { x: 50, y: 50 };
 }
 
+/**
+ * A place for a new joystick: low on the left, where a thumb rests, or on the
+ * right when the left already has one. Sideways that is also clear of the
+ * middle, where the edit panel is.
+ */
+export function stickSpot(otherSticks: Point[], sideways: boolean): Point {
+  const left = { x: sideways ? 15 : 25, y: 70 };
+  return otherSticks.some((other) => other.x < 50) ? { x: 100 - left.x, y: left.y } : left;
+}
+
+// Up to this share of the radius from the middle, a joystick presses nothing.
+const STICK_DEAD_ZONE = 0.3;
+
+/**
+ * Which of a joystick's directions are pressed, by index. `count` directions
+ * lie clockwise from the top, turned by `rotation` degrees; `x` and `y` are the
+ * finger's offset from the middle in radii, with y pointing down. The circle is
+ * cut into twice as many equal slices as there are directions: the slice on a
+ * direction presses it alone, the slice between two presses both.
+ */
+export function stickDirections(count: number, rotation: number, x: number, y: number): number[] {
+  if (Math.hypot(x, y) < STICK_DEAD_ZONE) return [];
+  const degrees = (Math.atan2(x, -y) * 180) / Math.PI - rotation;
+  const steps = (((degrees / 360) * count) % count + count) % count;
+  const nearest = Math.round(steps);
+  const offset = steps - nearest;
+  if (Math.abs(offset) < 0.25) return [nearest % count];
+  const next = offset > 0 ? nearest + 1 : nearest - 1;
+  return [nearest % count, (next + count) % count].sort((a, b) => a - b);
+}
+
 const MOUSE_BUTTONS: Record<string, number> = { MouseLeft: 1, MouseMiddle: 2, MouseRight: 3 };
 
 /** Holds keys and mouse buttons down for as long as a finger is on them. */
@@ -128,6 +159,15 @@ export class HeldKeys {
     if (isDown) input.onKeyDown(event);
     else input.onKeyUp(event);
   }
+}
+
+/** Holds down exactly the given directions of the joystick under `finger`, and lets go of the others. */
+export function holdStick(keys: HeldKeys, finger: number, codes: string[], directions: number[]) {
+  const id = (index: number) => `stick${finger}-${index}`;
+  codes.forEach((_, index) => {
+    if (!directions.includes(index)) keys.release(id(index));
+  });
+  for (const index of directions) keys.press(id(index), codes[index]);
 }
 
 // Longer or further than this is a movement, not a tap.
